@@ -38,6 +38,6 @@ SensorDevice* SensorDevice::createImuDevice(ImuConfig *config) {
     }else if(config->i2c_bus) {
         dev = new SensorDeviceI2C(config->i2c_bus, config->i2c_adr);
     }
-    if(!dev) Serial.println("asdfasdf");
+    if(!dev) Serial.println("IMU: SensorDevice: not found");
     return dev;
 }

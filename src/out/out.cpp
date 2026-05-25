@@ -53,8 +53,11 @@ bool Out::_setup_output(uint8_t idx, type_enum typ, float freq_hz, float pwm_min
     case type_enum::MOTPWM:
     case type_enum::BRUSHED:
     case type_enum::SERVO:
+       Serial.printf("OUT: 1 %d\n", _pin[idx]); Serial.flush();
       _pwm[idx].begin(_pin[idx], freq_hz, pwm_min_us, pwm_max_us);
+       Serial.println("OUT: 2"); Serial.flush();
       _pwm[idx].writeFactor(command[idx]);
+       Serial.println("OUT: 3"); Serial.flush();
       break;
     default:
       return false;

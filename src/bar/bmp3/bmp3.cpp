@@ -236,8 +236,11 @@ int8_t Bmp3::I2cWriteRegisters(uint8_t reg, const uint8_t * data,
   if (iface->i2c->write(data, len) != len) {
     return BMP3_E_COMM_FAIL;
   }
-  iface->i2c->endTransmission();
-  return BMP3_OK;
+  if(iface->i2c->endTransmission() == 0) {
+    return BMP3_OK;
+  } else {
+     return BMP3_E_COMM_FAIL;
+  }
 }
 
 int8_t Bmp3::I2cReadRegisters(uint8_t reg, uint8_t * data, uint32_t len,
@@ -255,7 +258,9 @@ int8_t Bmp3::I2cReadRegisters(uint8_t reg, uint8_t * data, uint32_t len,
   if (iface->i2c->write(reg) != 1) {
     return BMP3_E_COMM_FAIL;
   }
-  iface->i2c->endTransmission(false);
+  if( iface->i2c->endTransmission(false) != 0) {
+    return BMP3_E_COMM_FAIL;
+  }
   if (iface->i2c->requestFrom(iface->addr, len) != len) {
     return BMP3_E_COMM_FAIL;
   }

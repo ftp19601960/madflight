@@ -72,11 +72,12 @@ void rcl_task(void *pvParameters) {
 }
 
 void cli_task(void *pvParameters) {
+  Serial.println("CLI task started");
+  Serial.flush();
   (void)pvParameters;
   cli.begin();
   for(;;) {
     cli.update(); // process CLI commands
-
     portYIELD();
   }
 }
@@ -106,29 +107,41 @@ void sensor_task(void *pvParameters) {
 
   for(;;) {
     //sensors
+    //Serial.println("=== SENSOR TASK === 1"); Serial.flush();
     if(bar.update()) bbx.log_baro(); // barometer
+    //Serial.println("=== SENSOR TASK === 2"); Serial.flush();
     mag.update(); // magnetometer (logging is done with imu together)
+    //Serial.println("=== SENSOR TASK === 3"); Serial.flush();
     if(gps.update()) bbx.log_gps(); // gps
+    //Serial.println("=== SENSOR TASK === 4"); Serial.flush();
     if(bat.update()) bbx.log_bat(); // battery consumption
+    //Serial.println("=== SENSOR TASK === 5"); Serial.flush();
     if(rdr.update()) bbx.log_rdr(); // radar
+    //Serial.println("=== SENSOR TASK === 6"); Serial.flush();
     if(ofl.update()) bbx.log_ofl(); // optical flow
+    //Serial.println("=== SENSOR TASK === 7"); Serial.flush();
 
     //logging
     if(g_sensor_task.sys_schedule.expired()) {
       bbx.log_sys();
     }
+    //Serial.println("=== SENSOR TASK === 8"); Serial.flush();
     if(g_sensor_task.imu_schedule.expired() && g_sensor_task.imu_sub.pull_updated(&g_sensor_task.imu_state)) {
       bbx.log_imu(&g_sensor_task.imu_state);
     }
+    //Serial.println("=== SENSOR TASK === 9"); Serial.flush();
     if(g_sensor_task.ahr_schedule.expired() && g_sensor_task.ahr_sub.pull_updated(&g_sensor_task.ahr_state)) {
       bbx.log_ahr(&g_sensor_task.ahr_state);
     }
+      //Serial.println("=== SENSOR TASK === 10"); Serial.flush();
     if(g_sensor_task.out_schedule.expired() && g_sensor_task.out_sub.pull_updated(&g_sensor_task.out_state)) {
       bbx.log_out(&g_sensor_task.out_state);
     }
+      //Serial.println("=== SENSOR TASK === 11"); Serial.flush();
     if(g_sensor_task.rcl_schedule.expired() && g_sensor_task.rcl_sub.pull_updated(&g_sensor_task.rcl_state)) {
       bbx.log_rcl(&g_sensor_task.rcl_state);
     }
+      //Serial.println("=== SENSOR TASK === 12"); Serial.flush();
   
     portYIELD();
   }
@@ -140,7 +153,7 @@ void sensor_task(void *pvParameters) {
 void madflight_setup() {
   // HAL - Detach USB to until SDCARD is setup
   hal_startup();
-
+  
   // CFG - Configuration parameters (execute before delay to start LED + SDCARD)
   cfg.begin();
   #ifdef MF_CONFIG_CLEAR
@@ -243,13 +256,19 @@ void madflight_setup() {
     Serial.println("-D ARDUINO_USB_DFU_ON_BOOT=" mf_str(ARDUINO_USB_DFU_ON_BOOT));
   #endif
 
+    Serial.println("=== DIAG 1 ==="); //  Add this
+
   // INFO - Rerun CFG to show output after startup delay
   cfg.clear();
   cfg.loadFromEeprom(); //load parameters from EEPROM
   cfg.load_madflight(madflight_board, madflight_config); //load config
 
+    Serial.println("=== DIAG 2 ==="); //  Add this
+
   // HAL - Hardware abstraction layer setup: serial, spi, i2c (see hal.h)
   hal_setup();
+
+    Serial.println("=== DIAG 3 ==="); //  Add this
 
   // I2C - Show i2c devices
   cli.print_i2cScan(); //print i2c scan
@@ -258,6 +277,8 @@ void madflight_setup() {
   cfg.printModule("led");
   bbx.printSummary();
  
+    Serial.println("=== DIAG 4 ==="); //  Add this
+
   // RCL - Radio Control Link
   rcl.config.gizmo = (Cfg::rcl_gizmo_enum)cfg.rcl_gizmo; //the gizmo to use
   rcl.config.ser_bus_id = cfg.rcl_ser_bus; //serial bus id
@@ -267,6 +288,7 @@ void madflight_setup() {
 
   // RCL - Start RCL task on core0
   hal_xTaskCreate(rcl_task, "mf_RCL", 2 * MF_FREERTOS_DEFAULT_STACK_SIZE, NULL, uxTaskPriorityGet(NULL), NULL, 0);
+    Serial.println("=== DIAG 4_1 ==="); //  Add this
 
   // BAR - Barometer
   bar.config.gizmo = (Cfg::bar_gizmo_enum)cfg.bar_gizmo; //the gizmo to use
@@ -275,12 +297,16 @@ void madflight_setup() {
   bar.config.sample_rate = 100; //sample rate [Hz]
   bar.setup();
 
+    Serial.println("=== DIAG 5 ==="); //  Add this
+
   // MAG - External Magnetometer
   mag.config.gizmo = (Cfg::mag_gizmo_enum)cfg.mag_gizmo; //the gizmo to use
   mag.config.i2c_bus = hal_get_i2c_bus(cfg.mag_i2c_bus); //i2c bus
   mag.config.i2c_adr = cfg.mag_i2c_adr; //i2c address. 0=default address
   mag.config.sample_rate = 100; //sample rate [Hz]
   mag.setup(); 
+
+    Serial.println("=== DIAG 6 ==="); //  Add this
 
   // BAT - Battery Monitor
   bat.config.gizmo = (Cfg::bat_gizmo_enum)cfg.bat_gizmo; //the gizmo to use
@@ -294,6 +320,8 @@ void madflight_setup() {
   bat.config.rshunt = cfg.bat_cal_i;
   bat.setup();
 
+    Serial.println("=== DIAG 7 ==="); //  Add this
+
   // RDR - Radar/Lidar/Sonar sensors
   rdr.config.gizmo = (Cfg::rdr_gizmo_enum)cfg.rdr_gizmo; //the gizmo to use
   rdr.config.rdr_ser_bus  = cfg.rdr_ser_bus; //serial bus
@@ -303,6 +331,8 @@ void madflight_setup() {
   rdr.config.rdr_i2c_bus  = cfg.rdr_i2c_bus;
   rdr.config.rdr_i2c_adr  = cfg.rdr_i2c_adr;
   rdr.setup();
+
+    Serial.println("=== DIAG 8 ==="); //  Add this
 
   // OFL - Optical flow sensor
   ofl.config.ofl_gizmo    = (Cfg::ofl_gizmo_enum)cfg.ofl_gizmo; //the gizmo to use
@@ -320,6 +350,8 @@ void madflight_setup() {
   gps.config.baud = cfg.gps_baud; //baud rate
   gps.setup();
 
+    Serial.println("=== DIAG 9 ==="); //  Add this
+
   // OUT - Set GPIOs
   for(int i = 0; i < 16; i++) {
     int pin = (&cfg.pin_out0)[i]; //pin_out0..15
@@ -329,12 +361,18 @@ void madflight_setup() {
   // Start Sensor task on core0 after all sensor (except IMU) have been initialized
   hal_xTaskCreate(sensor_task, "mf_SENSOR", 2 * MF_FREERTOS_DEFAULT_STACK_SIZE, NULL, uxTaskPriorityGet(NULL), NULL, 0);
 
+    Serial.println("=== DIAG 10 ==="); //  Add this
+
   // ALT - Altitude Estimator
   if(rdr.installed()) {
+    Serial.println("=== DIAG 10.1 ==="); //  Add this
     alt.setup(rdr.dist);
   }else{
+    Serial.printf("=== DIAG 10.2 === %f\n", bar.alt); //  Add this
     alt.setup(bar.alt);
   }
+    Serial.println("=== DIAG 11 ==="); //  Add this
+
 
   // AHR - setup low pass filters for AHRS filters
   ahr.config.gizmo = (Cfg::ahr_gizmo_enum)cfg.ahr_gizmo; //the gizmo to use
@@ -349,6 +387,8 @@ void madflight_setup() {
   ahr.config.mag_scale = &(cfg.mag_cal_sx); //mag scale[3] [uT/adc_lsb]
   ahr.setup();
 
+    Serial.println("=== DIAG 12 ==="); //  Add this
+
   // IMU - Intertial Measurement Unit (gyro/acc/mag)
   imu.config.sample_rate_requested = cfg.imu_rate; //sample rate [Hz]
   imu.config.pin_int = cfg.pin_imu_int; //IMU data ready interrupt pin
@@ -360,60 +400,105 @@ void madflight_setup() {
   imu.config.uses_i2c = ((Cfg::imu_bus_type_enum)cfg.imu_bus_type == Cfg::imu_bus_type_enum::mf_I2C);
   imu.config.pin_clkin = cfg.pin_imu_clkin; //CLKIN pin for ICM-42866-P - only tested for RP2 targets
 
+  Serial.printf("=== DIAG IMU:  pin_int %d, spi bus %d, cs %d, clk in %d\n", 
+    (int)cfg.pin_imu_int, (int)cfg.imu_spi_bus, (int)cfg.pin_imu_cs, (int)cfg.pin_imu_clkin); //  Add this
+
+
+
+    Serial.println("=== DIAG 13 ==="); //  Add this
+
   // IMU - Some IMU sensors need a couple of tries...
   int tries = 10;
   while(true) {
+    Serial.printf("=== DIAG 13 x %d ===\n", tries); //  Add this
+
     int rv = imu.setup(); //request 1000 Hz sample rate, returns 0 on success, positive on error, negative on warning
     if(rv<=0) break;
     tries--;
     Serial.printf("IMU: WARNING init failed rv=%d\n", rv);
   }
+
+    Serial.println("=== DIAG 14 ==="); //  Add this
+
   if(!imu.installed() && (Cfg::imu_gizmo_enum)cfg.imu_gizmo != Cfg::imu_gizmo_enum::mf_NONE) {
     madflight_panic("IMU install failed.");
   }
 
   // IMU - Connect imu internal magnetometer to mag
   if(imu.config.has_mag && !mag.gizmo) {
+    Serial.println("=== DIAG 15 pre ==="); //  Add this
     mag.gizmo = new MagGizmoIMU((MagState*)&mag);
     imu.config.pmag = &mag;
     Serial.println("IMU: magnetometer installed");
   }
 
+    Serial.println("=== DIAG 15 ==="); //  Add this
+    Serial.flush();
+
   // IMU - Start IMU update handler
   if(imu.installed()) {
+    Serial.println("=== DIAG 16 (IN) ==="); //  Add this
+    Serial.flush();
+
     ahr.setInitalOrientation(); //do this before IMU update handler is started
 
+    Serial.println("=== DIAG 16 (IN 2) ==="); //  Add this
+    Serial.flush();
+
+    delay(100); //short delay to allow IMU interrupt to start firing and update imu.topic.generation
     if(imu.topic.get_generation() == 0) {
       madflight_panic(String("IMU interrupt not firing. Is pin_imu_int GPIO" + String(cfg.pin_imu_int) + String(" connected?")));
     }
 
-    if(!imu_loop) Serial.println("IMU: WARNING 'void imu_loop()' not defined.");
+    if(!imu_loop) {
+      Serial.println("IMU: WARNING 'void imu_loop()' not defined.");
+    }  
+
     imu.onUpdate = imu_loop;
 
     #ifndef MF_DEBUG
+    Serial.println("=== DIAG 16 (IN 3) ==="); //  Add this
+
       // Switch off LED to signal calibration
       led.enabled = true;
       led.off();
       led.enabled = false;
+    Serial.println("=== DIAG 16 (IN 4) ==="); //  Add this
+    Serial.flush();
       
       // Calibrate for zero gyro readings, assuming vehicle not moving when powered up. Comment out to only use cfg values. (Use CLI to calibrate acc.)
       cli.calibrate_gyro();
     #endif
   }
 
+    Serial.println("=== DIAG 17 ==="); //  Add this
+    Serial.flush();
+
   // LUA - Start Lua task and read script /madflight.lua from SDCARD (when #define MF_LUA_ENABLE 1)
   lua.begin();
 
+    Serial.println("=== DIAG 18 ==="); //  Add this
+    Serial.flush();
+
   // INFO - Command Line Interface banner
-  cli.banner();
+  //cli.banner();
+
+    Serial.println("=== DIAG 19 ==="); //  Add this
+    Serial.flush();
 
   // LED - Enable and switch it to green to signal end of startup.
   led.enabled = true;
   led.color(0x00ff00); //switch color to green
   led.on();
 
+    Serial.println("=== DIAG 20 ==="); //  Add this
+    Serial.flush();
+
   // STATS - Reset
   MsgBroker::reset_stats();
   RuntimeTraceGroup::reset();
+    Serial.println("=== DIAG 21 ==="); //  Add this
+    Serial.flush();
+
 }
 

@@ -113,17 +113,21 @@ int Imu::setup() {
     }
   }
 
-  //check gizmo
+  //check gizmo             
   if(!gizmo && config.gizmo != Cfg::imu_gizmo_enum::mf_NONE) {
     Serial.println("\nIMU: ERROR sensor not configured, check pin/bus/bus_type config\n");
     return -1001;
   }
-
   //exit if no gizmo installed
-  if(!gizmo) return 0;
+  if(!gizmo) {
+     return 0;
+   }
 
   //exit if no interrupt pin specified
-  if(config.pin_int < 0) return 0;
+  if(config.pin_int < 0) {
+      Serial.println("IMU: config.pin_int < 0");
+      return 0;
+  }
 
   //==============================================================
   //setup low-level interrupt stuff
@@ -140,7 +144,6 @@ int Imu::setup() {
   _imu_ll_interrupt_enabled = true;
   interrupt_cnt = 0;
   update_cnt = 0;
-
   return 0;
 }
 
@@ -320,7 +323,7 @@ void _imu_ll_interrupt_handler();
 #elif IMU_EXEC == IMU_EXEC_IRQ
 
   void _imu_ll_interrupt_setup(int interrupt_pin) {
-    Serial.println("IMU: IMU_EXEC_IRQ");
+    Serial.printf("IMU: IMU_EXEC_IRQ pin %d\n", interrupt_pin);
     attachInterrupt(digitalPinToInterrupt(interrupt_pin), _imu_ll_interrupt_handler, RISING);
     #if MF_HACK_STM32_INTERRUPT_PRIORITY
       // (#79) on stm32, set the interrupt to the highest priority, otherwise it does not get called

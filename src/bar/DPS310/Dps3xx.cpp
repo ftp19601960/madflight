@@ -25,14 +25,43 @@ int16_t Dps3xx::setInterruptSources(uint8_t intr_source, uint8_t polarity)
 
 void Dps3xx::init(void)
 {
-    int16_t prodId = readByteBitfield(registers[PROD_ID]);
-    if (prodId < 0)
+
+    const uint32_t TIMEOUT_MS = 500;
+    uint32_t startTime = millis();
+
+    // === PROD ID with value check ===
+    int16_t prodId = -1;
+    do 
     {
-        // Connected device is not a Dps3xx
-        m_initFail = 1U;
-        return;
-    }
-    m_productID = prodId;
+        prodId = readByteBitfield(registers[PROD_ID]);
+        if(prodId > 0) {
+            if (prodId != 0x10 && prodId != 0x11) {
+                m_initFail = 1U;
+                return;
+            }
+            m_productID = prodId;
+            break; // Valid DPS310 or SPL07
+        }
+        // this is before scheduler start so raw delay
+        delay(50);
+    } while((millis() - startTime) < TIMEOUT_MS);
+
+
+    do 
+    {
+        prodId = readByteBitfield(registers[PROD_ID]);
+        if(prodId > 0) {
+            if (prodId != 0x10 && prodId != 0x11) {
+                m_initFail = 1U;
+                return;
+            }
+            m_productID = prodId;
+            break; // Valid DPS310 or SPL07
+        }
+        // this is before scheduler start so raw delay
+        delay(50);
+    } while((millis() - startTime) < TIMEOUT_MS);
+
 
     int16_t revId = readByteBitfield(registers[REV_ID]);
     if (revId < 0)

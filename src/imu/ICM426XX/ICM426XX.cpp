@@ -186,6 +186,7 @@ const char* ICM426XX::type_name() {
 
 bool ICM426XX::detect(SensorDevice* dev) {
     const uint8_t wai = dev->readReg(MPU_RA_WHO_AM_I);
+    Serial.printf("ICM426XX::detect: wai=%u\n", (unsigned)wai);
     return ((wai == ICM42605_WHO_AM_I_CONST ) || (wai == ICM42688P_WHO_AM_I_CONST) || (wai == IIM42653_WHO_AM_I_CONST));
 }
 
@@ -247,7 +248,7 @@ ICM426XX::ICM426XX(SensorDevice *dev, uint8_t whoAmI, int pin_clkin) {
     default:
         aafConfig = aafLUT42688[AAF_CONFIG_258HZ];
     }
-
+          
     // Configure gyro Anti-Alias Filter (see section 5.3 "ANTI-ALIAS FILTER")
     setUserBank(ICM426XX_BANK_SELECT1);
     dev->writeReg(ICM426XX_RA_GYRO_CONFIG_STATIC3, aafConfig.delt);

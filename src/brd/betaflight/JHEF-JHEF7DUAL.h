@@ -16,10 +16,10 @@ Note: madflight will pick the last sensor defined here, this might not be the se
 
 const char madflight_board[] = R""(
 imu_bus_type SPI
-imu_gizmo MPU6000 // #define USE_GYRO_SPI_MPU6000
-imu_gizmo ICM20689 // #define USE_GYRO_SPI_ICM20689
+//imu_gizmo MPU6000 // #define USE_GYRO_SPI_MPU6000
+//imu_gizmo ICM20689 // #define USE_GYRO_SPI_ICM20689
 imu_gizmo ICM42688P // #define USE_GYRO_SPI_ICM42688P
-bar_gizmo BMP280 // #define USE_BARO_BMP280
+//bar_gizmo BMP280 // #define USE_BARO_BMP280
 bar_gizmo DPS310 // #define USE_BARO_DPS310
 // resource BEEPER 1 C15
 pin_out0 PB0 // resource MOTOR 1 B00

@@ -25,7 +25,7 @@
 
 // slave address same for 3xx
 #define DPS__FIFO_SIZE 32
-#define DPS__STD_SLAVE_ADDRESS 0x77U
+#define DPS__STD_SLAVE_ADDRESS 0x76U
 #define DPS__RESULT_BLOCK_LENGTH 3
 #define NUM_OF_COMMON_REGMASKS 16
 

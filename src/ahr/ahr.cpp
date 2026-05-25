@@ -121,11 +121,25 @@ bool Ahr::update() {
 }
 
 void Ahr::getQFromMag(float *q) {
+    if (!config.pmag || !mag.installed()) {
+        q[0] = 1.0f;
+        q[1] = 0.0f;
+        q[2] = 0.0f;
+        q[3] = 0.0f;
+        yaw = 0;
+        pitch = 0;
+        roll = 0;
+        Serial.println("AHR: No Magnetometer configured");
+        return;
+    }
+
   //warm up mag by getting 100 samples within max 1 second (imu + mag should be running already)
-  uint32_t ts = millis();
-  do {
-    portYIELD();
-  } while( mag.topic.get_generation() < 100 && millis() - ts < 1000 );
+  if(mag.installed()) {
+     uint32_t ts = millis();
+     do {
+       portYIELD(); // potential hanging .... garry
+     } while( mag.topic.get_generation() < 100 && millis() - ts < 1000 );
+  }
 
   //update mx and my from mag or imu
   update();
@@ -172,6 +186,14 @@ float Ahr::getAccelUp() {
 void Ahr::setInitalOrientation() {
   if(!gizmo) return;
   float qnew[4];
-  getQFromMag(qnew);
+  if (config.pmag && mag.installed()) {
+        getQFromMag(qnew);
+    } else {
+        // No magnetometer - use identity quaternion (level orientation)
+        qnew[0] = 1.0f;
+        qnew[1] = 0.0f;
+        qnew[2] = 0.0f;
+        qnew[3] = 0.0f;
+    }
   gizmo->setInitalOrientation(qnew);
 }

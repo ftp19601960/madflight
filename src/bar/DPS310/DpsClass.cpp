@@ -34,7 +34,7 @@ void DpsClass::begin(MF_I2C &bus, uint8_t slaveAddress)
     // Init bus
     m_i2cbus->begin();
 
-    delay(50); // startup time of Dps3xx
+    delay(100); // startup time of Dps3xx
 
     init();
 }
@@ -576,16 +576,14 @@ int16_t DpsClass::readByte(uint8_t regAddress)
 
     m_i2cbus->beginTransmission(m_slaveAddress);
     m_i2cbus->write(regAddress);
-    m_i2cbus->endTransmission(false);
-    // request 1 byte from slave
-    if (m_i2cbus->requestFrom(m_slaveAddress, (uint8_t)1, (uint8_t)1) > 0)
-    {
+    if(m_i2cbus->endTransmission(false) == 0 ) {
+      // request 1 byte from slave
+      if (m_i2cbus->requestFrom(m_slaveAddress, (uint8_t)1, (uint8_t)1) > 0)
+      {
         return m_i2cbus->read(); // return this byte on success
+      }
     }
-    else
-    {
-        return DPS__FAIL_UNKNOWN; // if 0 bytes were read successfully
-    }
+    return DPS__FAIL_UNKNOWN; // if 0 bytes were read successfully
 }
 
 #ifndef DPS_DISABLESPI
@@ -786,7 +784,7 @@ int16_t DpsClass::readBlock(RegBlock_t regBlock, uint8_t *buffer)
 
     m_i2cbus->beginTransmission(m_slaveAddress);
     m_i2cbus->write(regBlock.regAddress);
-    m_i2cbus->endTransmission(false);
+    if( m_i2cbus->endTransmission(false) != 0) { return 0; }
     // request length bytes from slave
     int16_t ret = m_i2cbus->requestFrom(m_slaveAddress, (uint8_t)regBlock.length, (uint8_t)1);
     // read all received bytes to buffer

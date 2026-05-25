@@ -196,7 +196,7 @@ SOFTWARE.
   MF_PARAM( bat_i2c_adr,       0, int32_t, 'i') \
 \
   /*BBX - Black Box Data Logger*/ \
-  MF_PARAM( bbx_gizmo,         0, int32_t, 'e', mf_NONE,mf_SDSPI,mf_SDMMC) \
+  MF_PARAM( bbx_gizmo,         0, int32_t, 'e', mf_NONE,mf_SDSPI,mf_SDMMC, mf_FLASH) \
   MF_PARAM( bbx_spi_bus,      -1, int32_t, 'i') \
 \
   /*GPS*/ \

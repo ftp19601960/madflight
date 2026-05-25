@@ -43,11 +43,15 @@ class ImuGizmoICM426XX : public ImuGizmo {
     }
 
     static ImuGizmo* create(ImuConfig *config, ImuState *state) {
-      if(!config || !state) return nullptr;
+      if(!config || !state) {
+           return nullptr;
+      }
 
       // Create SensorDevice
       SensorDevice *dev = SensorDevice::createImuDevice(config);
-      if(!dev) return nullptr;
+      if(!dev) {
+        return nullptr;
+      }
 
       // Detect sensor, exit without printing anything
       if (!ICM426XX::detect(dev)) {
@@ -69,7 +73,6 @@ class ImuGizmoICM426XX : public ImuGizmo {
       gizmo->dev = dev;
       //return config
       config->sample_rate = sensor->sampling_rate_hz;
-
       return gizmo;
     }
 

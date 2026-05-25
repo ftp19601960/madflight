@@ -96,11 +96,13 @@ void hal_setup()
     //spi->setSSEL(PIN_IMU_CS); //don't set CS here, it is done in the driver to be compatible with other hardware platforms
     spi->begin();
     hal_spi[0] = spi;
+    Serial.printf("SPI 0 set with miso %d, scl %d, mosi %d\n", (int)cfg.pin_spi0_miso, (int)cfg.pin_spi0_sclk, (int)cfg.pin_spi0_mosi);
   }
   if(cfg.pin_spi1_miso >= 0 && cfg.pin_spi1_mosi >= 0 && cfg.pin_spi1_sclk >= 0) {
     SPIClass *spi = new SPIClass(cfg.pin_spi1_mosi, cfg.pin_spi1_miso, cfg.pin_spi1_sclk);
     spi->begin();
     hal_spi[1] = spi;
+    Serial.printf("SPI 1 set with miso %d, scl %d, mosi %d\n", (int)cfg.pin_spi1_miso, (int)cfg.pin_spi1_sclk, (int)cfg.pin_spi1_mosi);  
   }
   
   hal_eeprom_begin();

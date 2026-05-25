@@ -64,16 +64,16 @@ public:
     void setOversampling(ms5611_osr_t osr);
     ms5611_osr_t getOversampling();
 
-    void startTemperature() {
+    auto startTemperature() {
         _i2c->beginTransmission(MS5611_ADDRESS);
         _i2c->write(MS5611_CMD_CONV_D2 + uosr);
-        _i2c->endTransmission();
+        return _i2c->endTransmission();
     }
 
-    void startPressure() {
+    auto startPressure() {
         _i2c->beginTransmission(MS5611_ADDRESS);
         _i2c->write(MS5611_CMD_CONV_D1 + uosr);
-        _i2c->endTransmission();
+        return _i2c->endTransmission();
     }
 
     int getDelayUs() {
@@ -86,18 +86,18 @@ public:
             rv = 0;
         }else if(sample_cnt == 0) {
             readTemperature();
-            startPressure();
+            if(startPressure() != 0) { return 0; }
             sample_micros = micros();
             sample_cnt++;
             rv = 2;
         }else{
             readPressure();
             if(sample_cnt < sample_interval) {
-                startPressure();
+                if(startPressure() != 0) { return 0; }
                 sample_micros = micros();
                 sample_cnt++;
             }else{
-                startTemperature();
+                if( startTemperature() != 0 ) { return 0; }
                 sample_micros = micros();
                 sample_cnt = 0;
             }
@@ -119,7 +119,7 @@ private:
     float _press;
     
 
-    void reset(void);
+    uint8_t reset(void);
     void readPROM(void);
 
     uint32_t sample_delay_us;
@@ -144,16 +144,16 @@ bool MS5611::begin(MF_I2C *i2c, ms5611_osr_t osr)
     readPROM();
     
     //get initial readings
-    startTemperature();
+    if( startTemperature() != 0 ) { return false; }
     delayMicroseconds(sample_delay_us);
     readTemperature();
 
-    startPressure();
+    if( startPressure() != 0 ) { return false; }
     delayMicroseconds(sample_delay_us);
     readPressure();
 
     //start automatic measurements
-    startPressure();
+    if( startPressure() != 0 ) { return false; }
     sample_micros = micros();
     sample_cnt = 1;
     sample_interval = 20; //1 temp sample, 19 press samples
@@ -194,11 +194,11 @@ ms5611_osr_t MS5611::getOversampling()
     return (ms5611_osr_t)uosr;
 }
 
-void MS5611::reset(void)
+uint8_t MS5611::reset(void)
 {
     _i2c->beginTransmission(MS5611_ADDRESS);
     _i2c->write(MS5611_CMD_RESET);
-    _i2c->endTransmission();
+    return _i2c->endTransmission();
 }
 
 void MS5611::readPROM()
@@ -282,11 +282,16 @@ double MS5611::getSeaLevel(double pressure, double altitude)
 // Read 16-bit from register (oops MSB, LSB)
 uint16_t MS5611::readRegister16(uint8_t reg)
 {
-    uint16_t value;
+    uint16_t value{0};
     _i2c->beginTransmission(MS5611_ADDRESS);
     _i2c->write(reg);
-    _i2c->endTransmission();
-    _i2c->requestFrom(MS5611_ADDRESS, 2);
+    if(_i2c->endTransmission() != 0) {
+       return value;
+    }
+    auto r = _i2c->requestFrom(MS5611_ADDRESS, 2);
+    if( r != 2 ) {
+       return value;
+    }
     uint8_t vha = _i2c->read();
     uint8_t vla = _i2c->read();
     value = vha << 8 | vla;
@@ -296,11 +301,16 @@ uint16_t MS5611::readRegister16(uint8_t reg)
 // Read 24-bit from register (oops XSB, MSB, LSB)
 uint32_t MS5611::readRegister24(uint8_t reg)
 {
-    uint32_t value;
+    uint32_t value{0};
     _i2c->beginTransmission(MS5611_ADDRESS);
     _i2c->write(reg);
-    _i2c->endTransmission();
-    _i2c->requestFrom(MS5611_ADDRESS, 3);
+    if(_i2c->endTransmission() != 0) {
+      return value;
+    }
+    auto r = _i2c->requestFrom(MS5611_ADDRESS, 3);
+    if( r != 3 ) {
+      return value;
+    }
     uint8_t vxa = _i2c->read();
     uint8_t vha = _i2c->read();
     uint8_t vla = _i2c->read();

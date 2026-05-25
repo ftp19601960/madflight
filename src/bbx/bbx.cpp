@@ -78,6 +78,24 @@ Bbx bbx;
     return 0;
   }
 
+#elif defined ARDUINO_ARCH_STM32
+
+  #include "BbxGizmoFlash.h"
+
+  int Bbx::gizmo_create() {
+    //create gizmo
+    switch(config.gizmo) {
+      case Cfg::bbx_gizmo_enum::mf_NONE :
+        break;
+      case Cfg::bbx_gizmo_enum::mf_FLASH :
+        //gizmo = new BbxGizmoFlash(&config);
+        break;
+      return -1001;
+        break;
+    }
+    return 0;
+  }
+
 #else
   int Bbx::gizmo_create() {
     if(config.gizmo != Cfg::bbx_gizmo_enum::mf_NONE) {

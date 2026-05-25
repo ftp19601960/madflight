@@ -30,7 +30,7 @@ If things do not work as expected, have a good look at the startup messages!
 ========================================================================================================================*/
 
 // define the board header to use, or comment out for none
-#define MF_BOARD "brd/default.h"
+#define MF_BOARD "brd/betaflight/JHEF-JHEF7DUAL.h"
 
 const char madflight_config[] = R""(
 
