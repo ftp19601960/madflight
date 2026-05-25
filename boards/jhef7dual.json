@@ -1,0 +1,22 @@
+{
+  "build": {
+    "cpu": "cortex-m7",
+    "extra_flags": "-DDPS_DISABLESPI -DSTM32F7 -DSTM32F722xx -DARDUINO_GENERIC_F722RETX -D USBD_VID=0x0483 -D USBD_PID=0x5740 -D USBD_PRODUCT_STRING=\"Madflight\" -D USBD_MANUFACTURER_STRING=\"Madflight\" ",
+    "f_cpu": "216000000L",
+    "mcu": "stm32f722ret6",
+    "product_line": "STM32F722xx",
+    "variant": "STM32F7xx/F722R(C-E)T_F730R8T_F732RET",
+    "arduino": {
+      "variant_h": "variant_generic.h"
+    }  
+  },
+  "frameworks": ["arduino"],
+  "name": "JHEF7DUAL",
+  "upload": {
+    "maximum_ram_size": 262144,
+    "maximum_size": 524288,
+    "protocol": "dfu"
+  },
+  "url": "https://betaflight.com/docs/wiki/boards/archive/JHEF7DUAL",
+  "vendor": "JHE_FPV"
+}
