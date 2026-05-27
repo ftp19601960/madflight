@@ -26,6 +26,7 @@ SOFTWARE.
 
 #include <Arduino.h> //Serial
 #include "BinLogWriter.h"
+#include "../hal/mf_log.h"
 
 // prototypes for BinLog
 namespace BinLogWriter {
@@ -57,7 +58,7 @@ struct MultiplierStructure {
 // This does mean battery capacity is here as "amp*second"
 // Please keep the names consistent with Tools/autotest/param_metadata/param.py:33
 const struct UnitStructure log_Units[] = {
-  
+
     { '-', "" },              // no units e.g. Pi, or a string
     { '?', "UNKNOWN" },       // Units which haven't been worked out yet....
     { 'A', "A" },             // Ampere
@@ -140,7 +141,7 @@ public:
     msg_end();
   }
 
-  uint8_t keepFree = 5; //number of queue spots to keep free when sending messages 
+  uint8_t keepFree = 5; //number of queue spots to keep free when sending messages
 
 private:
   uint8_t buf[128];
@@ -151,7 +152,7 @@ public:
   bool isHeader = false;
 private:
   bool error = false;
-  
+
   // FMT message
   struct PACKED {
       uint8_t h1 = HEAD_BYTE1;
@@ -163,7 +164,7 @@ private:
       char format[16];
       char labels[64];
   } FMT;
-  uint8_t FMT_fmt; //format position 
+  uint8_t FMT_fmt; //format position
   uint8_t FMT_lbl; //label position
   bool FMT_write = false;
   char FMT_unit[16];
@@ -175,18 +176,18 @@ private:
     FMT_msglen += datalen;
     if (FMT_msglen >= MAX_MSG_LEN) {
       error = true;
-      Serial.printf("BinLog: ERROR data too long for msg %s\n", FMT.name);
+      MF_LOGE("bbx", "BinLog: data too long for msg %s", FMT.name);
       return;
     }
-    
+
     //datatype
     if (FMT_fmt >= 16) {
       error = true;
-      Serial.printf("BinLog: ERROR too many fields for msg %s\n", FMT.name);
+      MF_LOGE("bbx", "BinLog: too many fields for msg %s", FMT.name);
       return;
     }
     FMT.format[FMT_fmt] = fmt;
- 
+
     //multiplier
     for(int i=0;i<_num_multipliers;i++) {
       if(mult == log_Multipliers[i].mult) {
@@ -195,7 +196,7 @@ private:
       }
     }
     FMT_mult[FMT_fmt] = mult;
-    
+
     //units
     if(unit) {
       for(int i=0;i<_num_units;i++) {
@@ -212,7 +213,7 @@ private:
     int lbl_len = strlen(label);
     if (FMT_lbl + 1 + lbl_len > 64) {
       FMT.format[0]=0;
-      Serial.printf("BB:   ERROR labels too long for msg %s\n", FMT.name);
+      MF_LOGE("bbx", "BinLog: labels too long for msg %s", FMT.name);
       return;
     }
     if (FMT_lbl) FMT.labels[FMT_lbl++] = ',';
@@ -223,7 +224,7 @@ private:
 private:
   void msg_begin(const char* name) {
     msgType = BinLogWriter::typeRegistry_find(name, &FMT_write); //this sets FMT_write when new message name is encountered
-    
+
     //prepare message header
     buflen = 0;
     buf[buflen++] = HEAD_BYTE1;
@@ -241,11 +242,11 @@ private:
       FMT_fmt = 0;
       FMT_lbl = 0;
       FMT_msglen = 3;
-      
+
       memset(FMT_unit, '-', 16);
       memset(FMT_mult, '-', 16);
     }
-    
+
   }
 
   void msg_end() {
@@ -291,7 +292,7 @@ public:
   }
   void TimeUS(uint32_t ts) {
     u32("TimeUS", ts - BinLogWriter::startMicros, 1e-6, "s");
-  }  
+  }
   void u8(const char* label, uint8_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('B', 1, label, mult, unit); // B   : uint8_t
     buf[buflen++] = v;
@@ -299,17 +300,17 @@ public:
   void u8flightmode(const char* label, uint8_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('M', 1, label, mult, unit); // M   : uint8_t flight mode
     buf[buflen++] = v;
-  }  
+  }
   void u16(const char* label, uint16_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('H', 2, label, mult, unit); // H   : uint16_t
     memcpy(buf+buflen, &v, 2);
     buflen+=2;
   }
-  void u16x100(const char* label, uint16_t v, float mult = 1, const char* unit = nullptr) { 
+  void u16x100(const char* label, uint16_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('C', 2, label, mult, unit); // C   : uint16_t * 100
     memcpy(buf+buflen, &v, 2);
     buflen+=2;
-  }  
+  }
   void u32(const char* label, uint32_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('I', 4, label, mult, unit); // I   : uint32_t
     memcpy(buf+buflen, &v, 4);
@@ -324,7 +325,7 @@ public:
     if(FMT_write) FMT_addField('Q', 8, label, mult, unit); // Q   : uint64_t
     memcpy(buf+buflen, &v, 8);
     buflen+=8;
-  }  
+  }
   void i8(const char* label, int8_t v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('b', 1, label, mult, unit); // b   : int8_t
     buf[buflen++] = v;
@@ -358,7 +359,7 @@ public:
     if(FMT_write) FMT_addField('q', 8, label, mult, unit); // q   : int64_t
     memcpy(buf+buflen, &v, 8);
     buflen+=8;
-  }   
+  }
   void flt(const char* label, float v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('f', 4, label, mult, unit); // f   : float
     memcpy(buf+buflen, &v, 4);
@@ -386,7 +387,7 @@ public:
   }
   void blob64(const char* label, const int16_t* v, float mult = 1, const char* unit = nullptr) {
     if(FMT_write) FMT_addField('a', 64, label, mult, unit);  // a   : int16_t[32]
-    memcpy(buf+buflen, v, 64); 
+    memcpy(buf+buflen, v, 64);
     buflen+=64;
   }
 };

@@ -60,7 +60,7 @@ void hal_startup() {
     TaskHandle_t h = xTaskGetHandle("IDLE0");
     esp_task_wdt_delete(h);
     h = xTaskGetHandle("IDLE1");
-    esp_task_wdt_delete(h);    
+    esp_task_wdt_delete(h);
     x = esp_task_wdt_deinit();
     //if(x != ESP_OK) ...failed...
   }
@@ -88,7 +88,7 @@ void hal_setup()
     #ifdef USE_ESP32_SOFTWIRE
       SoftWire *i2c = new SoftWire();  //create a ESP32_SoftWire instance
     #else
-      TwoWire *i2c = &Wire1; 
+      TwoWire *i2c = &Wire1;
     #endif
     i2c->begin(cfg.pin_i2c1_sda, cfg.pin_i2c1_scl);
     hal_i2c[1] = new MF_I2CPtrWrapper<decltype(i2c)>( i2c );
@@ -138,7 +138,7 @@ void startLoop1Task() {
 #ifndef CONFIG_FREERTOS_UNICORE
   //start setup1() and loop1() on second core
   if(setup1 || loop1) {
-    Serial.println("Starting task mf_loop1");
+    MF_LOGI("hal", "Starting task mf_loop1");
     xTaskCreateUniversal(loop1Task, "mf_loop1", getArduinoLoopTaskStackSize(), NULL, 1, &loop1TaskHandle, ((ARDUINO_RUNNING_CORE)+1)%2);
   }
 #endif
@@ -219,7 +219,7 @@ MF_Serial* hal_get_ser_bus(int bus_id, int baud, MF_SerialMode mode, bool invert
       config = SERIAL_8E2;
       break;
     default:
-      Serial.printf("\nERROR: hal_get_ser_bus bus_id=%d invalid mode\n\n", bus_id);
+      MF_LOGE("hal", "hal_get_ser_bus bus_id=%d invalid mode", bus_id);
       return nullptr;
       break;
   }
@@ -262,7 +262,7 @@ MF_Serial* hal_get_ser_bus(int bus_id, int baud, MF_SerialMode mode, bool invert
   return hal_ser[bus_id];
 }
 
-MF_I2C* hal_get_i2c_bus(int bus_id) { 
+MF_I2C* hal_get_i2c_bus(int bus_id) {
   if(bus_id < 0 || bus_id >= HAL_I2C_NUM) return nullptr;
   MF_I2C *i2c_bus = hal_i2c[bus_id];
   if(!i2c_bus) return nullptr;

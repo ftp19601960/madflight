@@ -28,6 +28,7 @@ Each ALT_USE_xxx section in this file defines a specific altimeter estimator cla
 
 #include <Arduino.h>
 #include "alt.h" //declares AltEst - Altimeter Estimator base class
+#include "../hal/mf_log.h"
 
 //=================================================================================================
 // None or undefined
@@ -38,10 +39,10 @@ class AltEst_None : public AltEst {
 public:
   void setup(float alt) {
     (void)alt;
-    Serial.printf("ALT: NONE\n");
+    MF_LOGI("alt", "NONE");
   }
   void updateAccelUp(float a, uint32_t ts) {(void)a;(void)ts;};
-  void updateBarAlt(float alt, uint32_t ts) {(void)alt;(void)ts;} 
+  void updateBarAlt(float alt, uint32_t ts) {(void)alt;(void)ts;}
   float getH() {return 0;}
   float getV() {return 0;}
   void toString(char *s) {if(s) s[0] = 0;}
@@ -90,7 +91,7 @@ AltEst_Comp alt_instance;
 
 
 //=================================================================================================
-// ERROR OTHER VALUE 
+// ERROR OTHER VALUE
 //=================================================================================================
 #else
   #error "Invalid #define ALT_USE value"

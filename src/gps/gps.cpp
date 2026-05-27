@@ -24,11 +24,14 @@ SOFTWARE.
 
 #define MF_MOD "GPS"
 
+#include "../madflight_features.h"
 #include <Arduino.h> //Serial
 #include "gps.h"
 
 //the gizmos
-#include "GpsGizmoUblox.h"
+#if MF_GPS_ENABLE_UBLOX
+  #include "GpsGizmoUblox.h"
+#endif
 //#include "GpsGizmoNmea.h" //TODO
 
 //create global module instance
@@ -43,8 +46,14 @@ int Gps::setup() {
     case Cfg::gps_gizmo_enum::mf_NONE :
       gizmo = nullptr;
       break;
+#if MF_GPS_ENABLE_UBLOX
     case Cfg::gps_gizmo_enum::mf_UBLOX :
       gizmo = GpsGizmoUblox::create((GpsState*)this, config.ser_bus_id, config.baud);
+      break;
+#endif
+    default :
+      MF_LOGE("gps", "Selected gps_gizmo (enum=%d) is not compiled in for this board", (int)config.gizmo);
+      gizmo = nullptr;
       break;
   }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "../../mf_log.h"
 
 class DshotBidir {
 public:
@@ -8,7 +9,7 @@ public:
     (void) pins;
     (void) cnt;
     (void) freq_khz;
-    Serial.printf("OUT: ERROR DshotBidir not implemented\n");
+    MF_LOGE("out", "DshotBidir not implemented");
     return false;
   }
 

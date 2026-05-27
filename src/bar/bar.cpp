@@ -22,16 +22,33 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ===========================================================================================*/
 
+#include "../madflight_features.h"
+
+#if MF_USE_BAR
+
 #define MF_MOD "BAR"
 
 #include <Arduino.h> //Serial
 #include "bar.h"
-#include "BarGizmoBMP280.h"
-#include "BarGizmoBMP390.h"
-#include "BarGizmoMS5611.h"
-#include "BarGizmoHP203B.h"
-#include "BarGizmoBMP580.h"
-#include "BarGizmoDPS310.h"
+#include "../hal/mf_log.h"
+#if MF_BAR_ENABLE_BMP280
+  #include "BarGizmoBMP280.h"
+#endif
+#if MF_BAR_ENABLE_BMP390
+  #include "BarGizmoBMP390.h"
+#endif
+#if MF_BAR_ENABLE_MS5611
+  #include "BarGizmoMS5611.h"
+#endif
+#if MF_BAR_ENABLE_HP203B
+  #include "BarGizmoHP203B.h"
+#endif
+#if MF_BAR_ENABLE_BMP580
+  #include "BarGizmoBMP580.h"
+#endif
+#if MF_BAR_ENABLE_DPS310
+  #include "BarGizmoDPS310.h"
+#endif
 #include <math.h>
 
 //create global module instance
@@ -48,42 +65,57 @@ int Bar::setup() {
   ts = 0;
   dt = 0;
 
-  //create gizmo
+  //create gizmo (only branches for compiled-in drivers; others fall through to default error)
   delete gizmo;
+  gizmo = nullptr;
   switch(config.gizmo) {
     case Cfg::bar_gizmo_enum::mf_NONE :
-      gizmo = nullptr;
       break;
+#if MF_BAR_ENABLE_BMP280
     case Cfg::bar_gizmo_enum::mf_BMP280 :
       if(config.i2c_bus) {
         gizmo = new BarGizmoBMP280(config.i2c_bus, config.i2c_adr, config.sample_rate);
       }
       break;
+#endif
+#if MF_BAR_ENABLE_BMP390
     case Cfg::bar_gizmo_enum::mf_BMP388 :
     case Cfg::bar_gizmo_enum::mf_BMP390 :
       if(config.i2c_bus) {
         gizmo = new BarGizmoBMP390(config.i2c_bus, config.i2c_adr, config.sample_rate);
       }
       break;
+#endif
+#if MF_BAR_ENABLE_MS5611
     case Cfg::bar_gizmo_enum::mf_MS5611 :
       if(config.i2c_bus) {
         gizmo = new BarGizmoMS5611(config.i2c_bus, config.i2c_adr, config.sample_rate);
       }
       break;
+#endif
+#if MF_BAR_ENABLE_HP203B
     case Cfg::bar_gizmo_enum::mf_HP203B :
       if(config.i2c_bus) {
         gizmo = new BarGizmoHP203B(config.i2c_bus, config.i2c_adr, config.sample_rate);
       }
       break;
+#endif
+#if MF_BAR_ENABLE_BMP580
     case Cfg::bar_gizmo_enum::mf_BMP580 :
       if(config.i2c_bus) {
         gizmo = BarGizmoBMP580::create(&config, this);
       }
       break;
+#endif
+#if MF_BAR_ENABLE_DPS310
     case Cfg::bar_gizmo_enum::mf_DPS310 :
       if(config.i2c_bus) {
         gizmo = BarGizmoDPS310::create(config.i2c_bus, config.i2c_adr, config.sample_rate);
       }
+      break;
+#endif
+    default :
+      MF_LOGE("bar", "selected gizmo (%d) not compiled in this build", (int)config.gizmo);
       break;
   }
 
@@ -117,3 +149,5 @@ bool Bar::update() {
   runtimeTrace.stop(updated);
   return updated;
 }
+
+#endif // MF_USE_BAR

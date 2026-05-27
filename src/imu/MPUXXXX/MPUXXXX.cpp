@@ -34,9 +34,10 @@ SOFTWARE.
 
 #include "MPUXXXX.h"
 #include "MPU_regs.h"
+#include "../../hal/mf_log.h"
 
 //return 0 on success, positive on error, negative on warning
-//Actual sample rate is set to the max possible rate smaller than/equal to the requested rate. 
+//Actual sample rate is set to the max possible rate smaller than/equal to the requested rate.
 //I.e. 99999..1000->1000, 999..500->500, 499..333->333, 332..250->250, etc
 int MPUXXXX::begin(MPU_Type type, SensorDevice *dev, int gyro_scale_dps, int acc_scale_g, int rate_hz) {
     _type = type;
@@ -50,37 +51,37 @@ int MPUXXXX::begin(MPU_Type type, SensorDevice *dev, int gyro_scale_dps, int acc
         freq_slow = MPU_I2C_FREQ_SLOW;
         freq_fast = MPU_I2C_FREQ_FAST;
     }
-    
+
     //start interface slow
     _dev->setFreq(freq_slow);
 
     //check whoami
     int wai = whoami();
     if(_type == MPU6000 && wai != 0x68) {
-        Serial.printf("IMU: WARNING: MPU6000 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect\n",wai);
+        MF_LOGW("imu", "MPU6000 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect",wai);
         _type = AUTO;
-    }  
+    }
     if(_type == MPU6050 && wai != 0x68) {
-        Serial.printf("IMU: WARNING: MPU6050 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect\n",wai);
+        MF_LOGW("imu", "MPU6050 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect",wai);
         _type = AUTO;
     }
     if(_type == MPU60X0 && wai != 0x68) {
-        Serial.printf("IMU: WARNING: MPU60X0 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect\n",wai);
+        MF_LOGW("imu", "MPU60X0 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect",wai);
         _type = AUTO;
-    }    
+    }
     if(_type == MPU6500 && wai != 0x70) {
-        Serial.printf("IMU: WARNING: MPU6500 whoami mismatch, got:0x%02X expected:0x70, attempting autodetect\n",wai);
+        MF_LOGW("imu", "MPU6500 whoami mismatch, got:0x%02X expected:0x70, attempting autodetect",wai);
         _type = AUTO;
     }
     if(_type == MPU9150 && wai != 0x68) {
-        Serial.printf("IMU: WARNING: MPU9150 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect\n",wai);
+        MF_LOGW("imu", "MPU9150 whoami mismatch, got:0x%02X expected:0x68, attempting autodetect",wai);
         _type = AUTO;
-    }  
+    }
     if(_type == MPU9250 && wai != 0x71 && wai != 0x73) {  // MPU9250 -> 0x71, MPU9255 -> 0x73
         if(wai == 0x70) {
-            Serial.printf("IMU: WARNING: MPU9250 whoami mismatch, got:0x%02X expected:0x71 - this is probably a relabelled MPU6500, attempting autodetect\n",wai);
+            MF_LOGW("imu", "MPU9250 whoami mismatch, got:0x%02X expected:0x71 - this is probably a relabelled MPU6500, attempting autodetect",wai);
         }else{
-            Serial.printf("IMU: WARNING: MPU9250 whoami mismatch, got:0x%02X expected:0x71, attempting autodetect\n",wai);
+            MF_LOGW("imu", "MPU9250 whoami mismatch, got:0x%02X expected:0x71, attempting autodetect",wai);
         }
         _type = AUTO;
     }
@@ -89,19 +90,19 @@ int MPUXXXX::begin(MPU_Type type, SensorDevice *dev, int gyro_scale_dps, int acc
     if(_type == AUTO) {
         switch(wai) {
             case 0x68: //MPU6000, MPU6050, MPU9150
-                _type = MPU60X0; 
+                _type = MPU60X0;
                 break;
             case 0x70: //MPU6500
-                _type = MPU6500; 
-                break; 
+                _type = MPU6500;
+                break;
             case 0x71: //MPU9250
             case 0x73: //MPU9255
-                _type = MPU9250; 
+                _type = MPU9250;
                 break;
             default:
                 return -99; //autodetect error
         }
-        Serial.printf("IMU: Autodetected %s\n", type_name());
+        MF_LOGI("imu", "Autodetected %s", type_name());
     }
 
     //config
@@ -111,7 +112,7 @@ int MPUXXXX::begin(MPU_Type type, SensorDevice *dev, int gyro_scale_dps, int acc
     _dev->writeReg(MPUREG_PWR_MGMT_2, 0x00);               // Enable Acc & Gyro
     _dev->writeReg(MPUREG_CONFIG, BITS_DLPF_CFG_188HZ);    // Use DLPF set Gyroscope bandwidth 184Hz, acc bandwidth 188Hz
 
-    //sample rate: 
+    //sample rate:
     if(rate_hz > 1000) {
         rate_hz = 1000;
     }else if(rate_hz < 1000) {
@@ -196,7 +197,7 @@ void MPUXXXX::set_acc_resolution() {
         //rev 0.4 and 1.x have half acc resolution
         acc_resolution = ( (rev1 == 0 && rev2 == 4) || (rev1 == 1) ? 16384 : 32786);
 
-        Serial.printf("IMU: MPU60X0 revision:%d.%d\n",(int)rev1,(int)rev2);
+        MF_LOGI("imu", "MPU60X0 revision:%d.%d",(int)rev1,(int)rev2);
     }else{
         acc_resolution = 32786;
     }
@@ -208,13 +209,13 @@ void MPUXXXX::set_acc_scale_g(int scale_in_g)
     if(scale_in_g <= 2) {
         _dev->writeReg(MPUREG_ACCEL_CONFIG, BITS_FS_2G);
         acc_multiplier = 2.0 / acc_resolution;
-    }else if(scale_in_g <= 4) { 
+    }else if(scale_in_g <= 4) {
         _dev->writeReg(MPUREG_ACCEL_CONFIG, BITS_FS_4G);
         acc_multiplier = 4.0 / acc_resolution;
-    }else if(scale_in_g <= 8) { 
+    }else if(scale_in_g <= 8) {
         _dev->writeReg(MPUREG_ACCEL_CONFIG, BITS_FS_8G);
         acc_multiplier = 8.0 / acc_resolution;
-    }else{ 
+    }else{
         _dev->writeReg(MPUREG_ACCEL_CONFIG, BITS_FS_16G);
         acc_multiplier = 16.0 / acc_resolution;
     }
@@ -226,13 +227,13 @@ void MPUXXXX::set_gyro_scale_dps(int scale_in_dps)
     if(scale_in_dps <= 250) {
         _dev->writeReg(MPUREG_GYRO_CONFIG, BITS_FS_250DPS);
         gyro_multiplier = 250.0 / 32768.0;
-    }else if(scale_in_dps <= 500) { 
+    }else if(scale_in_dps <= 500) {
         _dev->writeReg(MPUREG_GYRO_CONFIG, BITS_FS_500DPS);
         gyro_multiplier = 500.0 / 32768.0;
-    }else if(scale_in_dps <= 1000) { 
+    }else if(scale_in_dps <= 1000) {
         _dev->writeReg(MPUREG_GYRO_CONFIG, BITS_FS_1000DPS);
         gyro_multiplier = 1000.0 / 32768.0;
-    }else{ 
+    }else{
         _dev->writeReg(MPUREG_GYRO_CONFIG, BITS_FS_2000DPS);
         gyro_multiplier = 2000.0 / 32768.0;
     }
@@ -250,12 +251,12 @@ void MPUXXXX::read6()
 {
     uint8_t d[14]; //response is 14 bytes = 6 acc + 2 temp + 6 gyro
     _dev->setFreq(freq_fast);
-    _dev->readRegs(MPUREG_ACCEL_XOUT_H, d, 14); 
+    _dev->readRegs(MPUREG_ACCEL_XOUT_H, d, 14);
     // Get accelerometer (6 bytes) - sensor orientation for acc/gyro is NWU
     rawa[0] = -(int16_t)((d[0]<<8) | d[1]); //-N = -N
     rawa[1] =  (int16_t)((d[2]<<8) | d[3]); //-E =  W
     rawa[2] =  (int16_t)((d[4]<<8) | d[5]); //-D =  U
-    // Get temperature (2 bytes) 
+    // Get temperature (2 bytes)
     rawt = (int16_t)((d[6]<<8) | d[7]);
     // Get gyroscope (6 bytes) - sensor orientation for acc/gyro is NWU
     rawg[0] =  (int16_t)((d[ 8]<<8) | d[ 9]); //N =  N
@@ -273,12 +274,12 @@ void MPUXXXX::read9()
 {
     uint8_t d[20]; //response is 21 bytes = 6 acc + 2 temp + 6 gyro + 6 mag + 1 magstatus (last byte not retrieved)
     _dev->setFreq(freq_fast);
-    _dev->readRegs(MPUREG_ACCEL_XOUT_H, d, 20); 
+    _dev->readRegs(MPUREG_ACCEL_XOUT_H, d, 20);
     // Get accelerometer (6 bytes) - sensor orientation for acc/gyro is NWU
     rawa[0] = -(int16_t)((d[0]<<8) | d[1]); //-N = -N
     rawa[1] =  (int16_t)((d[2]<<8) | d[3]); //-E =  W
     rawa[2] =  (int16_t)((d[4]<<8) | d[5]); //-D =  U
-    // Get temperature (2 bytes) 
+    // Get temperature (2 bytes)
     rawt = (int16_t)((d[6]<<8) | d[7]);
     // Get gyroscope (6 bytes) - sensor orientation for acc/gyro is NWU
     rawg[0] =  (int16_t)((d[ 8]<<8) | d[ 9]); //N =  N

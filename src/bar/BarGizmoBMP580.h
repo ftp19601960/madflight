@@ -28,6 +28,7 @@ SOFTWARE.
 
 #include "bar.h"
 #include "../hal/MF_I2C.h"
+#include "../hal/mf_log.h"
 #include "../tbx/common.h"
 
 /*
@@ -44,7 +45,7 @@ ODR(Hz), max OSR_P, max OSR_T
 CONTINOUS MODE
 OSR_P Pressure oversampling, OSR_T Temperature oversampling, Typical pressure RMS noise at 100kPa, Typical ODR in CONTINUOUS mode
 Lowest power
-×1 ×1 0.78 Pa 498 Hz 
+×1 ×1 0.78 Pa 498 Hz
 ×2 ×1 0.58 Pa 374 Hz
 Standard resolution
 ×4 ×1 0.41 Pa 255 Hz
@@ -91,13 +92,13 @@ private:
     const uint8_t wai_exp = 0x50;
     uint8_t wai = dev->readReg(0x01);
     if( wai != wai_exp) {
-      Serial.printf("BAR: WARNING: BMP580 got incorrect WAI 0x%02X, expected 0x%02X\n", wai, wai_exp);
+      MF_LOGW("bar", "BMP580 got incorrect WAI 0x%02X, expected 0x%02X", wai, wai_exp);
     }
 
     // software reset
     dev->writeReg(0x7E, 0xB6); //reset
-    delay(4); //datasheet: 2 ms    
-    
+    delay(4); //datasheet: 2 ms
+
     // interrupt
     dev->writeReg(0x15, 0x00);       // INT_SOURCE: off
     dev->readReg(0x27);              // INT_STATUS: clear status
@@ -113,7 +114,7 @@ private:
     while(micros() - ts < 50000) {
       if(data_ready()) return true;
     }
-    Serial.println("\nBAR: ERROR: BMP580 no samples received, disabling sensor\n\n");
+    MF_LOGE("bar", "BMP580 no samples received, disabling sensor");
     return false;
   }
 
@@ -124,7 +125,7 @@ private:
 public:
   bool update(float *press, float *temp) override {
     // exit if far away from next sample time (don't read i2c status if we know the answer already)
-    if(micros() - state->ts < 10000) return false; //10ms - sample rate is 87Hz, 11.7ms, 
+    if(micros() - state->ts < 10000) return false; //10ms - sample rate is 87Hz, 11.7ms,
 
     // exit if no new data
     if(!data_ready()) return false;

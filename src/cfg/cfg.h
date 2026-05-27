@@ -364,6 +364,22 @@ private:
   void print_options(const char *str); //print option list without "mf_"
   float getValue(int i); //get parameter as float
   bool setValue(int i, float val); //set parameter value
+
+  // Identity-key lock: once load_madflight() finishes applying the board+
+  // config strings, runtime writers (CLI 'set', MAVLink param-write) are
+  // blocked from changing chip-identity keys (_gizmo, _bus, _bus_type, pin_*).
+  // Hardware topology is compile-time; only tunables can change at runtime.
+  bool _runtime_lock = false;
+  static bool isIdentityKey(const char* name);
+
+  // Indexed-key alias support: maps "<mod><N>_<rest>" -> "<mod>_<rest>" for
+  // N==0 so converters can already emit the future canonical form. N>0 logs
+  // a clear error (multi-instance modules are not wired through cfg yet).
+  // Tracks which forms (legacy vs indexed) have been seen so that mixing
+  // both in one config is rejected as ambiguous.
+  uint16_t _indexed_seen_mask = 0; // bit per known module-prefix
+  uint16_t _legacy_seen_mask  = 0; // bit per known module-prefix
+  bool aliasIndexedKey(String& name); //returns false if key should be rejected
 };
 
 extern CfgClass cfg;

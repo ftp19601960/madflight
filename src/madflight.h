@@ -26,17 +26,21 @@ SOFTWARE.
 
 //#pragma once //don't use here, we want to get an error if this file is included twice
 
-#include "madflight_modules.h"
-#include "mag/MagGizmoIMU.h"
-
 extern const char madflight_config[];
 
 #ifdef MF_BOARD
-  //the board header file must define const char madflight_board[] and should define MF_BOARD_NAME, MF_MCU_NAME
+  // Include the board header EARLY so its compile-time MF_*_ENABLE_*,
+  // MF_USE_*, MF_IMU_HAS_*, and MF_STRIP_UNUSED macros are visible BEFORE
+  // madflight_features.h gets a chance to default them. The board header
+  // also defines `const char madflight_board[]` (a runtime config string)
+  // and should define MF_BOARD_NAME, MF_MCU_NAME.
   #include MF_BOARD
 #else
   const char madflight_board[] = "";
 #endif
+
+#include "madflight_modules.h"
+#include "mag/MagGizmoIMU.h"
 
 //===============================================================================================
 // madflight_setup()

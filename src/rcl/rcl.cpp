@@ -24,17 +24,33 @@ SOFTWARE.
 
 #define MF_MOD "RCL"
 
+#include "../madflight_features.h"
 #include "rcl.h"
 #include "../hal/hal.h"
 #include "../cfg/cfg.h"
 
 //the gizmos
-#include "RclGizmoMavlink.h"
-#include "RclGizmoCrsf.h"
-#include "RclGizmoSbus.h"
-#include "RclGizmoDsm.h"
-#include "RclGizmoPpm.h"
-#include "RclGizmoIbus.h"
+#if MF_RCL_ENABLE_MAVLINK
+  #include "RclGizmoMavlink.h"
+#endif
+#if MF_RCL_ENABLE_CRSF
+  #include "RclGizmoCrsf.h"
+#endif
+#if MF_RCL_ENABLE_SBUS
+  #include "RclGizmoSbus.h"
+#endif
+#if MF_RCL_ENABLE_DSM
+  #include "RclGizmoDsm.h"
+#endif
+#if MF_RCL_ENABLE_PPM
+  #include "RclGizmoPpm.h"
+#endif
+#ifndef MF_RCL_ENABLE_IBUS
+  #define MF_RCL_ENABLE_IBUS MF_DEFAULT_ENABLE
+#endif
+#if MF_RCL_ENABLE_IBUS
+  #include "RclGizmoIbus.h"
+#endif
 //#include "RclGizmoPwm.h" //not implemented
 
 //set defaults
@@ -70,6 +86,7 @@ int Rcl::setup() {
       break;
     }
 
+#if MF_RCL_ENABLE_MAVLINK
     case Cfg::rcl_gizmo_enum::mf_MAVLINK : {
       MF_Serial* ser_bus = hal_get_ser_bus(config.ser_bus_id);
       if(!ser_bus) {
@@ -79,7 +96,9 @@ int Rcl::setup() {
       gizmo = new RclGizmoMavlink(ser_bus, config.baud, pwm);
       break;
     }
+#endif
 
+#if MF_RCL_ENABLE_CRSF
     case Cfg::rcl_gizmo_enum::mf_CRSF : {
       MF_Serial* ser_bus = hal_get_ser_bus(config.ser_bus_id);
       if(!ser_bus) {
@@ -89,7 +108,9 @@ int Rcl::setup() {
       gizmo = new RclGizmoCrsf(ser_bus, config.baud, pwm);
       break;
     }
+#endif
 
+#if MF_RCL_ENABLE_SBUS
     case Cfg::rcl_gizmo_enum::mf_SBUS : {
       gizmo = RclGizmoSbus::create(config.ser_bus_id, pwm, config.baud, true);
       break;
@@ -99,7 +120,9 @@ int Rcl::setup() {
       gizmo = RclGizmoSbus::create(config.ser_bus_id, pwm, config.baud, false);
       break;
     }
+#endif
 
+#if MF_RCL_ENABLE_DSM
     case Cfg::rcl_gizmo_enum::mf_DSM : {
       MF_Serial* ser_bus = hal_get_ser_bus(config.ser_bus_id);
       if(!ser_bus) {
@@ -109,18 +132,29 @@ int Rcl::setup() {
       gizmo = new RclGizmoDsm(ser_bus, config.baud, pwm);
       break;
     }
+#endif
 
+#if MF_RCL_ENABLE_PPM
     case Cfg::rcl_gizmo_enum::mf_PPM : {
       gizmo = new RclGizmoPpm(config.ppm_pin, pwm);
       break;
     }
+#endif
 
+#if MF_RCL_ENABLE_IBUS
     case Cfg::rcl_gizmo_enum::mf_IBUS : {
       gizmo = RclGizmoIbus::create(config.ser_bus_id, pwm, config.baud);
       if (!gizmo) {
         Serial.println("\n" MF_MOD ": ERROR Serial bus not connected, check pins.\n");
       }
 
+      break;
+    }
+#endif
+
+    default : {
+      MF_LOGE("rcl", "Selected rcl_gizmo (enum=%d) is not compiled in for this board", (int)config.gizmo);
+      gizmo = nullptr;
       break;
     }
   }

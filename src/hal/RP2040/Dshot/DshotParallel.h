@@ -50,6 +50,7 @@ madflight v2.2.1: modified to zero: 5H 11L (520ns high), one: 12H 4L (1250ns hig
 #pragma once
 
 #include "../pio_registry.h"
+#include "../../mf_log.h"
 
 #include "dshot_parallel.pio.h"
 
@@ -75,7 +76,7 @@ public:
         if(pin < 0 || pin_count < 1 || pin_count > 8 || rate_khz < 0) return false;
 
         this->pin_count = pin_count;
-        this->interval_us = (16 + 21) * 1000 / rate_khz; 
+        this->interval_us = (16 + 21) * 1000 / rate_khz;
 
         // This will find a free pio and state machine for our program and load it for us
         // We use pio_claim_free_sm_and_add_program_for_gpio_range (for_gpio_range variant)
@@ -83,7 +84,7 @@ public:
         //bool success = pio_claim_free_sm_and_add_program_for_gpio_range(&dshot_parallel_program, &pio, &sm, &offset, pin, pin_count, true);
         bool success = pio_registry_claim("Dshot", &dshot_parallel_program, &pio, &sm, &offset, pin, pin_count, true);
         if(!success) {
-            Serial.println("ERROR: no free PIO for dshot");
+            MF_LOGE("out", "no free PIO for dshot");
             return false;
         }
 
@@ -138,7 +139,7 @@ public:
         uint32_t d[4] = {};
         for(int bit = 15; bit >= 0; bit--) {
             uint32_t word = (15 - bit) / 4;
-            uint32_t shift = ((15 - bit) % 4) * 8; 
+            uint32_t shift = ((15 - bit) % 4) * 8;
             for(int ch=0; ch < pin_count; ch++) {
                 uint32_t chmask = (1u << ch);
                 if( frames[ch] & (1u << bit) ) {

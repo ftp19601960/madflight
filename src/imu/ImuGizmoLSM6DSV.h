@@ -61,7 +61,7 @@ class ImuGizmoLSM6DSV : public ImuGizmo {
       if(rv < 0) {
           delete sensor;
           delete dev;
-          Serial.printf("IMU: LSM6DSV init failed, rv=%d\n", rv);
+          MF_LOGE("imu", "LSM6DSV init failed, rv=%d", rv);
           return nullptr;
       }
 
@@ -72,15 +72,15 @@ class ImuGizmoLSM6DSV : public ImuGizmo {
       gizmo->dev = dev;
       //return config
       config->sample_rate = sensor->actual_sample_rate_hz;
-      Serial.printf("IMU: LSM6DSV started, sample_rate:%d\n", sensor->actual_sample_rate_hz);
+      MF_LOGI("imu", "LSM6DSV started, sample_rate:%d", sensor->actual_sample_rate_hz);
       return gizmo;
   }
 
 /* Get sensor data in NED frame
-   x=North (forward), y=East (right), z=Down 
-   acc: gravitation force is positive in axis direction: 
+   x=North (forward), y=East (right), z=Down
+   acc: gravitation force is positive in axis direction:
         [ax,ay,az] nose-down:[1,0,0], right-down:[0,1,0], level:[0,0,1]
-   gyr: direction of positive rotation by right hand rule: 
+   gyr: direction of positive rotation by right hand rule:
         [gx,gy,gz] roll-right:[positive,0,0], pitch-up:[0,positive,0], yaw-right:[0,0,positive]
 
 LSM6DSV has NWU orientation
@@ -88,7 +88,7 @@ LSM6DSV has NWU orientation
   * +--+         Y
     |  | --> X   ^   Z-up
     +--+         |
-    
+
 */
 
   void getMotion6NED(float *ax, float *ay, float *az, float *gx, float *gy, float *gz) override {

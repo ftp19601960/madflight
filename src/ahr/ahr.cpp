@@ -82,7 +82,7 @@ bool Ahr::update() {
   gy += B_gyr * ((config.pimu->gy - config.gyr_offset[1]) - gy);
   gz += B_gyr * ((config.pimu->gz - config.gyr_offset[2]) - gz);
 
-  //Magnetometer (External chip, or internal in IMU chip) 
+  //Magnetometer (External chip, or internal in IMU chip)
   if(config.pmag) {
     float _mx = config.pmag->mx;
     float _my = config.pmag->my;
@@ -129,7 +129,7 @@ void Ahr::getQFromMag(float *q) {
         yaw = 0;
         pitch = 0;
         roll = 0;
-        Serial.println("AHR: No Magnetometer configured");
+        MF_LOGW("ahr", "No Magnetometer configured");
         return;
     }
 
@@ -153,7 +153,7 @@ void Ahr::getQFromMag(float *q) {
     q[1] = 0;
     q[2] = 0;
     q[3] = 0;
-    Serial.println("AHR: No Magnetometer, yaw:0.00");
+    MF_LOGW("ahr", "No Magnetometer, yaw:0.00");
   }else{
     float yaw_rad = -atan2(my, mx);
     yaw = yaw_rad * rad_to_deg;
@@ -163,9 +163,9 @@ void Ahr::getQFromMag(float *q) {
     q[1] = 0;
     q[2] = 0;
     q[3] = sin(yaw_rad/2);
-    Serial.printf("AHR: Estimated yaw:%+.2f\n", yaw);
+    MF_LOGI("ahr", "Estimated yaw:%+.2f", yaw);
   }
-  
+
   //set dt,ts
   dt = 0;
   ts = micros();

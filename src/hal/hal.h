@@ -27,6 +27,7 @@ SOFTWARE.
 #include <Arduino.h> //String
 #include "MF_I2C.h"
 #include "MF_Serial.h"
+#include "mf_log.h" //MF_LOGE/W/I/D/V unified logging
 #include <SPI.h> //Replace this with MF_SPI - but not really needed as RP2,ESP32,STM32 Arduino implementations are compatible
 #if defined ARDUINO_ARCH_ESP32
   #include "ESP32/hal_ESP32.h"
@@ -34,7 +35,7 @@ SOFTWARE.
   #include "RP2040/hal_RP2040.h"
 #elif defined ARDUINO_ARCH_STM32
   #include "STM32/hal_STM32.h"
-#else 
+#else
   #error "HAL: Unknown hardware architecture, madflight runs on ESP32 / RP2040 / STM32"
 #endif
 

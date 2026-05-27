@@ -59,7 +59,7 @@ namespace BinLogWriter {
 
   TaskHandle_t xHandle;
 
-  uint32_t typeRegistry[LOG_TYPE_LEN] = {}; //MSB is FMT+FMTU written flag, 31 LSB is message name 
+  uint32_t typeRegistry[LOG_TYPE_LEN] = {}; //MSB is FMT+FMTU written flag, 31 LSB is message name
   uint8_t typeRegistry_len = 0;
 
   void stop() {
@@ -79,7 +79,7 @@ namespace BinLogWriter {
     queue = xQueueCreate(QUEUE_LENGTH, sizeof(msg_t));
 
     if(xTaskCreate(bbx_task, "mf_BBX", MF_FREERTOS_DEFAULT_STACK_SIZE, NULL, uxTaskPriorityGet(NULL), &xHandle) != pdPASS ){
-      Serial.println("BBX: Task creation failed");
+      MF_LOGE("bbx", "Task creation failed");
     }
   }
 
@@ -151,15 +151,15 @@ namespace BinLogWriter {
   }
 
   void log_header_mult(char id, float mult) {
-      BinLog bl("MULT");  
+      BinLog bl("MULT");
       bl.isHeader = true;
       bl.TimeUS(); //uint64_t TimeUS: Time since system startup
       bl.i8("Id", id); //char Id: character referenced by FMTU
       bl.flt("Mult", mult); //double Mult: numeric multiplier
   }
-  
+
   void log_header_unit(char id, const char *label) {
-      BinLog bl("UNIT");  
+      BinLog bl("UNIT");
       bl.isHeader = true;
       bl.TimeUS(); //uint64_t TimeUS: Time since system startup
       bl.i8("Id", id); //char Id: character referenced by FMTU
@@ -173,7 +173,7 @@ namespace BinLogWriter {
       bl.u8("FmtType", type); //char FmtType: numeric reference to associated FMT message
       bl.char16("UnitIds", units); //char[16] UnitIds: each character refers to a UNIT message.  The unit at an offset corresponds to the field at the same offset in FMT.Format
       bl.char16("MultIds", multipliers); //char[16] MultIds: each character refers to a MULT message.  The multiplier at an offset corresponds to the field at the same offset in FMT.Format
-      
+
       bool queued = false;
       if(sendFMT) {
         queued = bl.msg_queueFMT(); //send FMT for FMTU
@@ -217,7 +217,7 @@ namespace BinLogWriter {
     *fmt_write = false;
     return i + 0x81;
   }
-  
+
   void typeRegistry_FMT_was_sent(char typ){
     uint8_t i = typ - 0x81;
     if(i<LOG_TYPE_LEN) {
@@ -253,19 +253,19 @@ namespace BinLogWriter {
     //log_header_msg("ArduCopter");  //gives problems with plot.ardupilot.org
     //TODO log_header_msg(MADFLIGHT_VERSION);
     queueFlush();
-    
+
     //write multipliers
     for(int i = 0; i < _num_multipliers; i++) {
       log_header_mult(log_Multipliers[i].ID, log_Multipliers[i].mult);
       queueFlush();
     }
-    
+
     //write units
     for(int i = 0; i < _num_units; i++) {
       log_header_unit(log_Units[i].ID, log_Units[i].unit);
       queueFlush();
     }
-    
+
     //write parameters (plot.ardupilot.org needs at least one)
     String name;
     float value = 0;
@@ -282,7 +282,7 @@ namespace BinLogWriter {
     //log flight mode
     bbx.log_mode();
   }
-  
+
   void cmd_stop() {
     //stop logging
     state = READY;
@@ -294,7 +294,7 @@ namespace BinLogWriter {
     if(bbx.gizmo) bbx.gizmo->close();
   }
 
-  
+
 
   static void bbx_task(void *pvParameters) {
     (void)pvParameters;

@@ -22,16 +22,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ===========================================================================================*/
 
+
+// Macro-driven feature/gizmo guards for MAG module
+#include "../madflight_features.h"
+
+#if MF_USE_MAG
+
 #define MF_MOD "MAG"
 
 #include <Arduino.h> //Serial
 #include "mag.h"
+#if MF_MAG_ENABLE_QMC5883L
 #include "MagGizmoQMC5883L.h"
+#endif
+#if MF_MAG_ENABLE_QMC6309
 #include "MagGizmoQMC6309.h"
+#endif
+#if MF_MAG_ENABLE_RM3100
 #include "MagGizmoRM3100.h"
+#endif
+#if MF_MAG_ENABLE_QMC5883P
 #include "MagGizmoQMC5883P.h"
+#endif
+#if MF_MAG_ENABLE_MMC5603
 #include "MagGizmoMMC5603.h"
+#endif
+#if MF_MAG_ENABLE_BMM150
 #include "MagGizmoBMM150.h"
+#endif
 
 //create global module instance
 Mag mag;
@@ -53,31 +71,43 @@ int Mag::setup() {
     case Cfg::mag_gizmo_enum::mf_NONE :
       gizmo = nullptr;
       break;
+#if MF_MAG_ENABLE_QMC5883L
     case Cfg::mag_gizmo_enum::mf_QMC5883L :
     case Cfg::mag_gizmo_enum::mf_QMC5883 :
       if(config.i2c_bus) {
         gizmo = new MagGizmoQMC5883L(config.i2c_bus, config.i2c_adr);
       }
       break;
+#endif
+#if MF_MAG_ENABLE_QMC6309
     case Cfg::mag_gizmo_enum::mf_QMC6309 :
       if(config.i2c_bus) {
         gizmo = new MagGizmoQMC6309(config.i2c_bus); //i2c address is always 0x7C
       }
       break;
+#endif
+#if MF_MAG_ENABLE_RM3100
     case Cfg::mag_gizmo_enum::mf_RM3100 :
       gizmo = MagGizmoRM3100::create(config.i2c_bus);
       break;
+#endif
+#if MF_MAG_ENABLE_QMC5883P
     case Cfg::mag_gizmo_enum::mf_QMC5883P :
       if(config.i2c_bus) {
         gizmo = new MagGizmoQMC5883P(config.i2c_bus); //i2c address is always 0x2C
       }
       break;
+#endif
+#if MF_MAG_ENABLE_MMC5603
     case Cfg::mag_gizmo_enum::mf_MMC5603 :
       gizmo = MagGizmoMMC5603::create(&config, (MagState*)this); //i2c address is always 0x30
       break;
+#endif
+#if MF_MAG_ENABLE_BMM150
     case Cfg::mag_gizmo_enum::mf_BMM150 :
       gizmo = MagGizmoBMM150::create(&config, (MagState*)this);
       break;
+#endif
   }
 
   //check gizmo
@@ -131,3 +161,5 @@ bool Mag::update() {
   runtimeTrace.stop(updated);
   return updated;
 }
+
+#endif // MF_USE_MAG

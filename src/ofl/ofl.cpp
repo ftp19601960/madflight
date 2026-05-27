@@ -24,12 +24,17 @@ SOFTWARE.
 
 #define MF_MOD "OFL"
 
+#include "../madflight_features.h"
 #include <Arduino.h> //Serial
 #include "ofl.h"
 
 //the gizmos
-#include "OflGizmoPMW3901.h" //SPI
-#include "OflGizmoPMW3901U.h" //UART
+#if MF_OFL_ENABLE_PMW3901
+  #include "OflGizmoPMW3901.h" //SPI
+#endif
+#if MF_OFL_ENABLE_PMW3901U
+  #include "OflGizmoPMW3901U.h" //UART
+#endif
 
 //create global module instance
 Ofl ofl;
@@ -43,11 +48,19 @@ int Ofl::setup() {
     case Cfg::ofl_gizmo_enum::mf_NONE :
       gizmo = nullptr;
       break;
+#if MF_OFL_ENABLE_PMW3901
     case Cfg::ofl_gizmo_enum::mf_PMW3901 :
       gizmo = OflGizmoPMW3901::create(&config, this);
       break;
+#endif
+#if MF_OFL_ENABLE_PMW3901U
     case Cfg::ofl_gizmo_enum::mf_PMW3901U :
       gizmo = OflGizmoPMW3901U::create(&config, this);
+      break;
+#endif
+    default :
+      MF_LOGE("ofl", "Selected ofl_gizmo (enum=%d) is not compiled in for this board", (int)config.ofl_gizmo);
+      gizmo = nullptr;
       break;
   }
 

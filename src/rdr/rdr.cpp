@@ -24,17 +24,30 @@ SOFTWARE.
 
 #define MF_MOD "RDR"
 
+#include "../madflight_features.h"
 #include <Arduino.h> //Serial
 #include "rdr.h"
 
 //the gizmos
-#include "RdrGizmoLD2411S.h"
-#include "RdrGizmoLD2413.h"
-#include "RdrGizmoUSD1.h"
-#include "RdrGizmoSR04.h"
-#include "RdrGizmoDTS6012M_UART.h"
-#include "RdrGizmoDTS6012M_I2C.h"
-#include "RdrGizmoVL53L3CX.h"
+#if MF_RDR_ENABLE_LD2411S
+  #include "RdrGizmoLD2411S.h"
+#endif
+#if MF_RDR_ENABLE_LD2413
+  #include "RdrGizmoLD2413.h"
+#endif
+#if MF_RDR_ENABLE_USD1
+  #include "RdrGizmoUSD1.h"
+#endif
+#if MF_RDR_ENABLE_SR04
+  #include "RdrGizmoSR04.h"
+#endif
+#if MF_RDR_ENABLE_DTS6012M
+  #include "RdrGizmoDTS6012M_UART.h"
+  #include "RdrGizmoDTS6012M_I2C.h"
+#endif
+#if MF_RDR_ENABLE_VL53L3CX
+  #include "RdrGizmoVL53L3CX.h"
+#endif
 
 //create global module instance
 Rdr rdr;
@@ -48,18 +61,27 @@ int Rdr::setup() {
     case Cfg::rdr_gizmo_enum::mf_NONE :
       gizmo = nullptr;
       break;
+#if MF_RDR_ENABLE_LD2411S
     case Cfg::rdr_gizmo_enum::mf_LD2411S :
       gizmo = RdrGizmoLD2411S::create(&config, (RdrState*)this);
       break;
+#endif
+#if MF_RDR_ENABLE_LD2413
     case Cfg::rdr_gizmo_enum::mf_LD2413 :
       gizmo = RdrGizmoLD2413::create(&config, (RdrState*)this);
       break;
+#endif
+#if MF_RDR_ENABLE_USD1
     case Cfg::rdr_gizmo_enum::mf_USD1 :
       gizmo = RdrGizmoUSD1::create(&config, (RdrState*)this);
       break;
+#endif
+#if MF_RDR_ENABLE_SR04
     case Cfg::rdr_gizmo_enum::mf_SR04 :
       gizmo = RdrGizmoSR04::create(&config, (RdrState*)this);
       break;
+#endif
+#if MF_RDR_ENABLE_DTS6012M
     case Cfg::rdr_gizmo_enum::mf_DTS6012M :
       if(config.rdr_ser_bus >= 0) {
         if(config.rdr_i2c_bus >= 0) {
@@ -70,8 +92,15 @@ int Rdr::setup() {
         gizmo = RdrGizmoDTS6012M_I2C::create(&config, (RdrState*)this);
       }
       break;
+#endif
+#if MF_RDR_ENABLE_VL53L3CX
     case Cfg::rdr_gizmo_enum::mf_VL53L3CX :
       gizmo = RdrGizmoVL53L3CX::create(&config, (RdrState*)this);
+      break;
+#endif
+    default :
+      MF_LOGE("rdr", "Selected rdr_gizmo (enum=%d) is not compiled in for this board", (int)config.gizmo);
+      gizmo = nullptr;
       break;
   }
 

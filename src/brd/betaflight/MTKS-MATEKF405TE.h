@@ -60,11 +60,11 @@ bat_gizmo ADC
 pin_bat_i PC5 // resource ADC_CURR 1 C05
 bat_gizmo ADC
 // resource ADC_EXT 1 C00
-pin_bbx_cs PC1 // resource SDCARD_CS 1 C01
-bbx_gizmo SDSPI
+pin_bbx_cs PC13 // resource FLASH_CS 1 C13
+bbx_gizmo FLASH
 // resource PINIO 1 A04
 // resource PINIO 2 B05
-// resource FLASH_CS 1 C13
+// resource SDCARD_CS 1 C01
 // resource OSD_CS 1 B12
 pin_imu_int PC15 // resource GYRO_EXTI 1 C15
 pin_imu_cs PC14 // resource GYRO_CS 1 C14
@@ -82,7 +82,7 @@ bar_i2c_bus 0 // set baro_i2c_device = 1
 // set system_hse_mhz = 8
 // set max7456_spi_bus = 1
 // set pinio_box = 40,41,255,255
-// set flash_spi_bus = 2
+bbx_spi_bus 1 // set flash_spi_bus = 2
 // set blackbox_device = SPIFLASH
 // set gyro_1_bustype = SPI
 imu_spi_bus 0 // set gyro_1_spibus = 1

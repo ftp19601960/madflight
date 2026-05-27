@@ -28,6 +28,7 @@ SOFTWARE.
 #include <Arduino.h>
 
 #include "ICM426XX.h"
+#include "../../hal/mf_log.h"
 
 #define ICM426XX_MAX_SPI_CLK_HZ 24000000
 #define ICM426XX_MAX_I2C_CLK_HZ 400000
@@ -35,14 +36,24 @@ SOFTWARE.
 #define MPU_RA_WHO_AM_I         0x75
 
 #define ICM42605_WHO_AM_I_CONST             (0x42)
+#define ICM42622P_WHO_AM_I_CONST            (0x46)
+#define ICM42686P_WHO_AM_I_CONST            (0x44)
 #define ICM42688P_WHO_AM_I_CONST            (0x47)
+#define IIM42652_WHO_AM_I_CONST             (0x6F)
 #define IIM42653_WHO_AM_I_CONST             (0x56)
 
-#define ICM_42605_SPI ICM42605_WHO_AM_I_CONST
+#define ICM_42605_SPI  ICM42605_WHO_AM_I_CONST
+#define ICM_42622P_SPI ICM42622P_WHO_AM_I_CONST
+#define ICM_42686P_SPI ICM42686P_WHO_AM_I_CONST
 #define ICM_42688P_SPI ICM42688P_WHO_AM_I_CONST
-#define IIM_42653_SPI IIM42653_WHO_AM_I_CONST
+#define IIM_42652_SPI  IIM42652_WHO_AM_I_CONST
+#define IIM_42653_SPI  IIM42653_WHO_AM_I_CONST
 
 #define ICM426XX_CLKIN_FREQ                         32000
+
+// Soft Reset
+#define ICM426XX_RA_DEVICE_CONFIG                   0x11
+#define DEVICE_CONFIG_SOFT_RESET_BIT                (1 << 0) // Soft reset bit
 
 #define ICM426XX_RA_REG_BANK_SEL                    0x76
 #define ICM426XX_BANK_SELECT0                       0x00
@@ -92,7 +103,7 @@ SOFTWARE.
 
 #define ICM426XX_RA_INT_CONFIG0                     0x63  // User Bank 0
 #define ICM426XX_UI_DRDY_INT_CLEAR_ON_SBR           ((0 << 5) | (0 << 4))
-#define ICM426XX_UI_DRDY_INT_CLEAR_ON_SBR_DUPLICATE ((0 << 5) | (0 << 4)) // duplicate settings in datasheet, Rev 1.2.
+#define ICM426XX_UI_DRDY_INT_CLEAR_ON_SBR_DUPLICATE ((0 << 5) | (1 << 4)) // duplicate setting in datasheet, Rev 1.8
 #define ICM426XX_UI_DRDY_INT_CLEAR_ON_F1BR          ((1 << 5) | (0 << 4))
 #define ICM426XX_UI_DRDY_INT_CLEAR_ON_SBR_AND_F1BR  ((1 << 5) | (1 << 4))
 
@@ -176,38 +187,54 @@ const char* ICM426XX::type_name() {
     switch (whoAmI) {
     case ICM_42605_SPI:
       return "ICM42605";
+    case ICM_42622P_SPI:
+      return "ICM42622P";
+    case ICM_42686P_SPI:
+      return "ICM42686P";
     case ICM_42688P_SPI:
       return "ICM42688P";
+    case IIM_42652_SPI:
+      return "IIM42652";
     case IIM_42653_SPI:
       return "IIM42653";
    }
    return "UNKNOWN";
 }
 
+static bool isKnownWhoAmI(uint8_t wai) {
+    return (wai == ICM42605_WHO_AM_I_CONST)
+        || (wai == ICM42622P_WHO_AM_I_CONST)
+        || (wai == ICM42686P_WHO_AM_I_CONST)
+        || (wai == ICM42688P_WHO_AM_I_CONST)
+        || (wai == IIM42652_WHO_AM_I_CONST)
+        || (wai == IIM42653_WHO_AM_I_CONST);
+}
+
 bool ICM426XX::detect(SensorDevice* dev) {
     const uint8_t wai = dev->readReg(MPU_RA_WHO_AM_I);
-    Serial.printf("ICM426XX::detect: wai=%u\n", (unsigned)wai);
-    return ((wai == ICM42605_WHO_AM_I_CONST ) || (wai == ICM42688P_WHO_AM_I_CONST) || (wai == IIM42653_WHO_AM_I_CONST));
+    MF_LOGD("imu", "ICM426XX::detect: wai=%u", (unsigned)wai);
+    return isKnownWhoAmI(wai);
 }
 
 ICM426XX* ICM426XX::create(SensorDevice *dev, int pin_clkin)
 {
     dev->setLowSpeed();
 
-    //dev->writeReg(ICM426XX_RA_PWR_MGMT0, 0x00);
+    // Soft reset to bring chip into a known state (see Betaflight icm426xxSpiDetect)
+    delay(1); // power-on time
+    dev->writeReg(ICM426XX_RA_REG_BANK_SEL, ICM426XX_BANK_SELECT0);
+    dev->writeReg(ICM426XX_RA_DEVICE_CONFIG, DEVICE_CONFIG_SOFT_RESET_BIT);
+    delay(1);
+    dev->writeReg(ICM426XX_RA_PWR_MGMT0, 0x00);
 
     uint8_t attemptsRemaining = 20;
     do {
+        delay(1);
         const uint8_t whoAmI = dev->readReg(MPU_RA_WHO_AM_I);
-        switch (whoAmI) {
-        case ICM42605_WHO_AM_I_CONST:
-        case ICM42688P_WHO_AM_I_CONST:
-        case IIM42653_WHO_AM_I_CONST: {
-          auto icm = new ICM426XX(dev, whoAmI, pin_clkin);
-          return icm;
+        if (isKnownWhoAmI(whoAmI)) {
+            auto icm = new ICM426XX(dev, whoAmI, pin_clkin);
+            return icm;
         }
-        delay(150);
-       }
     } while (attemptsRemaining--);
 
     return nullptr;
@@ -218,15 +245,29 @@ ICM426XX::ICM426XX(SensorDevice *dev, uint8_t whoAmI, int pin_clkin) {
     this->dev = dev;
     this->whoAmI = whoAmI;
 
+    // FS_SEL mapping per variant (GYRO_FS_SEL / ACCEL_FS_SEL bits [7:5]):
+    //   ICM-42605/ICM-42622P/ICM-42688P : FS_SEL=0 -> +/-2000DPS / +/-16G (max)
+    //   ICM-42686P                      : FS_SEL=1 -> +/-2000DPS / +/-16G (FS_SEL=0 is extended +/-4000DPS / +/-32G)
+    //   IIM-42652/IIM-42653             : FS_SEL=0 -> +/-4000DPS / +/-32G (max)
+    uint8_t fs_sel = 0;
     switch (whoAmI) {
       case ICM_42605_SPI:
+      case ICM_42622P_SPI:
       case ICM_42688P_SPI:
         acc_scale = 16.0 / 32768; // Accel scale 16g (2048 LSB/g)
         gyr_scale = 2000.0 / 32768; //2000DPS
+        fs_sel = 0;
         break;
+      case ICM_42686P_SPI:
+        acc_scale = 16.0 / 32768; // Accel scale 16g (2048 LSB/g)
+        gyr_scale = 2000.0 / 32768; //2000DPS
+        fs_sel = 1; // ICM-42686P needs FS_SEL=1 for 2000dps/16g
+        break;
+      case IIM_42652_SPI:
       case IIM_42653_SPI:
         acc_scale = 32.0 / 32768; // Accel scale 32g (1024 LSB/g)
         gyr_scale = 4000.0 / 32768; //4000DPS
+        fs_sel = 0;
         break;
     }
 
@@ -241,14 +282,17 @@ ICM426XX::ICM426XX(SensorDevice *dev, uint8_t whoAmI, int pin_clkin) {
     aafConfig_t aafConfig;
     switch (whoAmI) {
     case ICM_42605_SPI:
+    case IIM_42652_SPI:
+    case IIM_42653_SPI:
         aafConfig = aafLUT42605[AAF_CONFIG_258HZ];
         break;
+    case ICM_42622P_SPI:
+    case ICM_42686P_SPI:
     case ICM_42688P_SPI:
-    case IIM_42653_SPI:
     default:
         aafConfig = aafLUT42688[AAF_CONFIG_258HZ];
     }
-          
+
     // Configure gyro Anti-Alias Filter (see section 5.3 "ANTI-ALIAS FILTER")
     setUserBank(ICM426XX_BANK_SELECT1);
     dev->writeReg(ICM426XX_RA_GYRO_CONFIG_STATIC3, aafConfig.delt);
@@ -292,14 +336,15 @@ ICM426XX::ICM426XX(SensorDevice *dev, uint8_t whoAmI, int pin_clkin) {
     odrConfig = odrLUT[ODR_CONFIG_1K];
     sampling_rate_hz = 1000;
 
-    // This sets the gyro/accel to the maximum FSR, depending on the chip
-    // ICM42605, ICM_42688P: 2000DPS and 16G.
-    // IIM42653: 4000DPS and 32G
-    dev->writeReg(ICM426XX_RA_GYRO_CONFIG0, (0 << 5) | (odrConfig & 0x0F));
+    // Sets the gyro/accel FSR per chip (see fs_sel selection above):
+    //   ICM42605/ICM42622P/ICM42688P : 2000DPS / 16G (FS_SEL=0)
+    //   ICM42686P                    : 2000DPS / 16G (FS_SEL=1)
+    //   IIM42652/IIM42653            : 4000DPS / 32G (FS_SEL=0)
+    dev->writeReg(ICM426XX_RA_GYRO_CONFIG0, (fs_sel << 5) | (odrConfig & 0x0F));
     delay(15);
-    dev->writeReg(ICM426XX_RA_ACCEL_CONFIG0, (0 << 5) | (odrConfig & 0x0F));
+    dev->writeReg(ICM426XX_RA_ACCEL_CONFIG0, (fs_sel << 5) | (odrConfig & 0x0F));
     delay(15);
-    
+
     // Select little-endian data mode
     dev->writeReg(ICM426XX_RA_INTF_CONFIG0, ICM426XX_INTF_CONFIG0_LITTLE_ENDIAN);
 

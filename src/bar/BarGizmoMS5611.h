@@ -2,10 +2,11 @@
 
 #include "bar.h"
 #include "../hal/MF_I2C.h"
+#include "../hal/mf_log.h"
 #include "MS5611/MS5611.h"
 
 class BarGizmoMS5611: public BarGizmo {
-protected: 
+protected:
   MS5611 ms5611;
 public:
   const char* name() override {return "MS5611";}
@@ -21,12 +22,12 @@ public:
     int tries = 5;
     while(!ms5611.begin(i2c, MS5611_ULTRA_HIGH_RES))
     {
-      Serial.println("BAR: MS5611 failed, retry...\n");
+      MF_LOGW("bar", "MS5611 failed, retry...");
       delay(500);
       tries--;
       if(tries<=0) return;
     }
-    Serial.printf("BAR: MS5611 I2C_ADR=0x77 refresh_rate=%dHz\n", (int)1000000/ms5611.getDelayUs());
+    MF_LOGI("bar", "MS5611 I2C_ADR=0x77 refresh_rate=%dHz", (int)1000000/ms5611.getDelayUs());
   }
 
   bool update(float *press, float *temp) override {

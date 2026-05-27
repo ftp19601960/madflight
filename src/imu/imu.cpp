@@ -24,17 +24,49 @@ SOFTWARE.
 
 #define MF_MOD "IMU"
 
+#include "../madflight_features.h"
 #include "./imu.h"
 #include "../cfg/cfg.h"
 #include "../hal/hal.h"
 #include "../bbx/bbx.h"
 
-//the "gizmos"
-#include "ImuGizmoMPUXXXX.h"
-#include "ImuGizmoBMI270.h"
-#include "ImuGizmoICM45686.h"
-#include "ImuGizmoICM426XX.h"
-#include "ImuGizmoAuto.h"
+// Combined enable for the MPU6000/6050/6500/9150/9250 family which all
+// share a single driver (ImuGizmoMPUXXXX).
+#define MF_IMU_ENABLE_MPUXXXX ( \
+  MF_IMU_ENABLE_MPU6000 || MF_IMU_ENABLE_MPU6050 || \
+  MF_IMU_ENABLE_MPU6500 || MF_IMU_ENABLE_MPU9150 || \
+  MF_IMU_ENABLE_MPU9250 )
+
+//the "gizmos" — compile only what this board has
+#if MF_IMU_ENABLE_MPUXXXX
+  #include "ImuGizmoMPUXXXX.h"
+#endif
+#if MF_IMU_ENABLE_BMI270
+  #include "ImuGizmoBMI270.h"
+#endif
+#if MF_IMU_ENABLE_ICM45686
+  #include "ImuGizmoICM45686.h"
+#endif
+#if MF_IMU_ENABLE_ICM42688
+  #include "ImuGizmoICM426XX.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSV
+  #include "ImuGizmoLSM6DSV.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSO
+  #include "ImuGizmoLSM6DSO.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSV16B
+  #include "ImuGizmoLSM6DSV16B.h"
+#endif
+// AUTO probes every chip in turn — only useful when more than one chip
+// driver is compiled in. Strip it when MF_STRIP_UNUSED selects exactly one.
+#if !MF_STRIP_UNUSED
+  #define MF_IMU_ENABLE_AUTO 1
+  #include "ImuGizmoAuto.h"
+#else
+  #define MF_IMU_ENABLE_AUTO 0
+#endif
 
 //global module class instance
 Imu imu;
@@ -47,7 +79,7 @@ volatile uint32_t _imu_ll_interrupt_ts = 0;
 //returns 0 on success, positive on error, negative on warning
 int Imu::setup() {
   cfg.printModule("IMU");
-  
+
   //disable interrupt handler
   _imu_ll_interrupt_enabled = false;
 
@@ -58,12 +90,12 @@ int Imu::setup() {
 
   //check bus config
   if (!config.uses_i2c && (!config.spi_bus || config.spi_cs < 0)) {
-    Serial.println("IMU: ERROR SPI sensor without imu_spi_bus and/or pin_imu_cs");
+    MF_LOGE("imu", "SPI sensor without imu_spi_bus and/or pin_imu_cs");
     cfg.printModule(MF_MOD, CfgClass::printModuleMode::CFG_ERROR);
     return -1;
   }
   if (config.uses_i2c && !config.i2c_bus) {
-    Serial.println("IMU: ERROR I2C sensor without imu_i2c_bus");
+    MF_LOGE("imu", "I2C sensor without imu_i2c_bus");
     cfg.printModule(MF_MOD, CfgClass::printModuleMode::CFG_ERROR);
     return -1;
   }
@@ -73,49 +105,80 @@ int Imu::setup() {
     case Cfg::imu_gizmo_enum::mf_NONE : {
       //do nothing
       break;
-    }    
+    }
+#if MF_IMU_ENABLE_AUTO
     case Cfg::imu_gizmo_enum::mf_AUTO : {
       gizmo = ImuGizmoAuto::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_MPUXXXX
+  #if MF_IMU_ENABLE_MPU9250
     case Cfg::imu_gizmo_enum::mf_MPU9250 :
+  #endif
+  #if MF_IMU_ENABLE_MPU9150
     case Cfg::imu_gizmo_enum::mf_MPU9150 :
+  #endif
+  #if MF_IMU_ENABLE_MPU6500
     case Cfg::imu_gizmo_enum::mf_MPU6500 :
+  #endif
+  #if MF_IMU_ENABLE_MPU6050
     case Cfg::imu_gizmo_enum::mf_MPU6050 :
-    case Cfg::imu_gizmo_enum::mf_MPU6000 : {
+  #endif
+  #if MF_IMU_ENABLE_MPU6000
+    case Cfg::imu_gizmo_enum::mf_MPU6000 :
+  #endif
+    {
       gizmo = ImuGizmoMPUXXXX::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_BMI270
     case Cfg::imu_gizmo_enum::mf_BMI270 : {
       gizmo = ImuGizmoBMI270::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_ICM42688
     case Cfg::imu_gizmo_enum::mf_ICM42688 :
     case Cfg::imu_gizmo_enum::mf_ICM42688P : {
       gizmo = ImuGizmoICM426XX::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_ICM45686
     case Cfg::imu_gizmo_enum::mf_ICM45686 : {
       gizmo = ImuGizmoICM45686::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_LSM6DSV
     case Cfg::imu_gizmo_enum::mf_LSM6DSV : {
       gizmo = ImuGizmoLSM6DSV::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_LSM6DSO
     case Cfg::imu_gizmo_enum::mf_LSM6DSO : {
       gizmo = ImuGizmoLSM6DSO::create(&config, (ImuState*)this);
       break;
     }
+#endif
+#if MF_IMU_ENABLE_LSM6DSV16B
     case Cfg::imu_gizmo_enum::mf_LSM6DSV16B : {
       gizmo = ImuGizmoLSM6DSV16B::create(&config, (ImuState*)this);
       break;
     }
+#endif
+    default : {
+      MF_LOGE("imu", "Selected imu_gizmo (enum=%d) is not compiled in for this board", (int)config.gizmo);
+      break;
+    }
   }
 
-  //check gizmo             
+  //check gizmo
   if(!gizmo && config.gizmo != Cfg::imu_gizmo_enum::mf_NONE) {
-    Serial.println("\nIMU: ERROR sensor not configured, check pin/bus/bus_type config\n");
+    MF_LOGE("imu", "sensor not configured, check pin/bus/bus_type config");
     return -1001;
   }
   //exit if no gizmo installed
@@ -125,7 +188,7 @@ int Imu::setup() {
 
   //exit if no interrupt pin specified
   if(config.pin_int < 0) {
-      Serial.println("IMU: config.pin_int < 0");
+      MF_LOGW("imu", "config.pin_int < 0");
       return 0;
   }
 
@@ -268,8 +331,8 @@ void Imu::_interrupt_handler() {
 //========================================================================================================================//
 // _IMU_LL_ IMU Low Level Interrrupt Handler
 //========================================================================================================================//
-// This runs the IMU updates triggered from pin HW_PIN_IMU_EXTI interrupt. When using FreeRTOS with IMU_EXEC_FREERTOS the 
-// IMU update is not executed directly in the interrupt handler, but a high priority task is used. This prevents FreeRTOS 
+// This runs the IMU updates triggered from pin HW_PIN_IMU_EXTI interrupt. When using FreeRTOS with IMU_EXEC_FREERTOS the
+// IMU update is not executed directly in the interrupt handler, but a high priority task is used. This prevents FreeRTOS
 // watchdog resets. The delay (latency) from rising edge INT pin to handler is approx. 10 us on ESP32 and 50 us on RP2040.
 
 void _imu_ll_interrupt_handler();
@@ -292,7 +355,7 @@ void _imu_ll_interrupt_handler();
       #if IMU_EXEC == IMU_EXEC_FREERTOS_OTHERCORE
         int callcore = hal_get_core_num();
         int othercore = (callcore + 1) % 2;
-        
+
         //MF_TODO move this to hal
         #if defined ARDUINO_ARCH_ESP32
           //note: probably don't what to use this because of single FPU context switching issues...
@@ -304,15 +367,15 @@ void _imu_ll_interrupt_handler();
           #error "IMU_EXEC == IMU_EXEC_FREERTOS_OTHERCORE not supported on this processor"
         #endif
 
-        Serial.printf("IMU: IMU_EXEC_FREERTOS_OTHERCORE call_core=%d imu_core=%d\n", callcore, othercore);
+        MF_LOGI("imu", "IMU_EXEC_FREERTOS_OTHERCORE call_core=%d imu_core=%d", callcore, othercore);
       #else
         xTaskCreate(_imu_ll_task, "mf_IMU", MF_FREERTOS_DEFAULT_STACK_SIZE, NULL, IMU_FREERTOS_TASK_PRIORITY /*priority 0=lowest*/, &_imu_ll_task_handle);
-        Serial.println("IMU: IMU_EXEC_FREERTOS");
+        MF_LOGI("imu", "IMU_EXEC_FREERTOS");
       #endif
     }
     attachInterrupt(digitalPinToInterrupt(interrupt_pin), _imu_ll_interrupt_handler, RISING);
   }
-  
+
   inline void _imu_ll_interrupt_handler2() {
     //let RTOS task _imu_ll_task handle the interrupt
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
@@ -323,7 +386,7 @@ void _imu_ll_interrupt_handler();
 #elif IMU_EXEC == IMU_EXEC_IRQ
 
   void _imu_ll_interrupt_setup(int interrupt_pin) {
-    Serial.printf("IMU: IMU_EXEC_IRQ pin %d\n", interrupt_pin);
+    MF_LOGI("imu", "IMU_EXEC_IRQ pin %d", interrupt_pin);
     attachInterrupt(digitalPinToInterrupt(interrupt_pin), _imu_ll_interrupt_handler, RISING);
     #if MF_HACK_STM32_INTERRUPT_PRIORITY
       // (#79) on stm32, set the interrupt to the highest priority, otherwise it does not get called

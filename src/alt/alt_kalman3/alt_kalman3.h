@@ -26,6 +26,7 @@ SOFTWARE.
 #pragma once
 
 #include "KalmanFilter.h"
+#include "../../hal/mf_log.h"
 
 class AltEst_Kalman3 : public AltEst {
 protected:
@@ -39,7 +40,7 @@ public:
     float accCov = 0.01; //measured stdev MPU6500 @ 16G = 0.003 [G] = 0.03 [m/s2] -> cov = 0.03*0.03 = 0.0009
     float biasCov = 0.1; //estimated 3% * 9.81 = 0.3 [m/s2]  -> cov = 0.3*0.3 = 0.09
 
-    Serial.printf("ALT: KALMAN3  altCov=%f accCov=%f biasCov=%f\n", altCov, accCov, biasCov);
+    MF_LOGI("alt", "KALMAN3  altCov=%f accCov=%f biasCov=%f", altCov, accCov, biasCov);
 
     filter.setup(altCov, accCov, biasCov);
     filter.h = alt;
@@ -57,13 +58,13 @@ public:
     }
     tsa = ts;
   };
-  
+
   //altitude: barometric altitude in [m], ts: timestamp in [us]
   void updateBarAlt(float alt, uint32_t ts) {
     (void)ts;
     filter.update(alt);
   }
-  
+
   float getH() {return filter.h;} //altitude estimate in [m]
   float getV() {return filter.v;} //vertical up speed (climb rate) estimate in [m/s]
 

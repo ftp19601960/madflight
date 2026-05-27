@@ -48,6 +48,39 @@ def convert(filename) :
     board_name = ""
     manufacturer_id = ""
 
+    # Pre-scan to figure out which blackbox device the target actually uses.
+    # Boards routinely declare BOTH a SDCARD_CS pin and a FLASH_CS pin in the
+    # resource section even when only one of them is populated, and the real
+    # selection lives in `set blackbox_device = ...` in the master section.
+    # Without this pre-scan we would always pick SDSPI on boards like the
+    # Matek F405-TE, which actually log to the onboard SPI NOR.
+    blackbox_device = ""  # "SPIFLASH", "SDCARD", or "" (unknown)
+    for _line in lines:
+        _s = re.sub(" +", " ", _line.strip().replace("\t", " "))
+        if _s.startswith("set blackbox_device"):
+            _parts = _s.split("=")
+            if len(_parts) == 2:
+                blackbox_device = _parts[1].strip().upper()
+    if not blackbox_device:
+        # Some old configs omit `set blackbox_device` and rely on
+        # USE_FLASH_xxx alone meaning "log to SPI flash".
+        for _line in lines:
+            if _line.strip().startswith("#define USE_FLASH"):
+                blackbox_device = "SPIFLASH"
+                break
+
+    # Tracked chip sets for emitting compile-time MF_*_ENABLE_* macros.
+    # Names here MUST match the suffixes used in src/madflight_features.h.
+    def _norm(name):
+        # Strip leading "SPI_" that Betaflight occasionally puts after the
+        # USE_<KIND>_ prefix (e.g. USE_BARO_SPI_BMP280).
+        if name.startswith("SPI_"):
+            name = name[4:]
+        return name
+    imu_chips = []   # e.g. ["ICM42688"], aliases collapsed below
+    bar_chips = []
+    mag_chips = []
+
     for line in lines:
         line = line.strip();
         line = line.replace("\t" ," ")
@@ -59,14 +92,17 @@ def convert(filename) :
             nme = p[1]
             val = p[2]
             if nme.startswith("USE_GYRO_SPI_") :
-                val = nme.replace("USE_GYRO_SPI_", "") #remove prefix
+                val = _norm(nme.replace("USE_GYRO_SPI_", ""))
                 defines.append( "imu_gizmo " + val + CMT + line )
+                if val not in imu_chips: imu_chips.append(val)
             elif nme.startswith("USE_BARO_") :
-                val = nme.replace("USE_BARO_", "") #remove prefix
+                val = _norm(nme.replace("USE_BARO_", ""))
                 defines.append( "bar_gizmo " + val + CMT + line )
+                if val not in bar_chips: bar_chips.append(val)
             elif nme.startswith("USE_MAG_") :
-                val = nme.replace("USE_MAG_", "") #remove prefix
+                val = _norm(nme.replace("USE_MAG_", ""))
                 defines.append( "mag_gizmo " + val + CMT + line )
+                if val not in mag_chips: mag_chips.append(val)
             #else:
                 #defines.append( "# " + line )
 
@@ -105,9 +141,18 @@ def convert(filename) :
                 defines.append( "bbx_gizmo SDMMC" )
             elif r == "GYRO_EXTI" and i==1 : defines.append( "pin_imu_int " + pin + CMT + line )
             elif r == "GYRO_CS" and i==1 : defines.append( "pin_imu_cs " + pin + CMT + line )
-            elif r == "SDCARD_CS" and i==1 : 
-                defines.append( "pin_bbx_cs " + pin + CMT + line )
-                defines.append( "bbx_gizmo SDSPI" )
+            elif r == "SDCARD_CS" and i==1 :
+                if blackbox_device in ("", "SDCARD"):
+                    defines.append( "pin_bbx_cs " + pin + CMT + line )
+                    defines.append( "bbx_gizmo SDSPI" )
+                else:
+                    defines.append( CMT + line )
+            elif r == "FLASH_CS" and i==1 :
+                if blackbox_device == "SPIFLASH":
+                    defines.append( "pin_bbx_cs " + pin + CMT + line )
+                    defines.append( "bbx_gizmo FLASH" )
+                else:
+                    defines.append( CMT + line )
             else :
                 defines.append( CMT + line )
 
@@ -121,6 +166,11 @@ def convert(filename) :
             elif n == "gyro_1_spibus" : defines.append( "imu_spi_bus " + bus + CMT + line )
             elif n == "gyro_1_sensor_align" : defines.append( "imu_align " + v + CMT + line )
             elif n == "sdcard_spi_bus" : defines.append( "bbx_spi_bus " + bus + CMT + line )
+            elif n == "flash_spi_bus" :
+                if blackbox_device == "SPIFLASH":
+                    defines.append( "bbx_spi_bus " + bus + CMT + line )
+                else:
+                    defines.append( CMT + line )
             else :
                 defines.append( CMT + line )
 
@@ -128,6 +178,39 @@ def convert(filename) :
     # print( "defines:", defines )
     # print( "board_name:", board_name )
     # print( "manufacturer_id:", manufacturer_id )
+
+    # Detect ambiguity: madflight runtime cfg silently keeps the LAST value
+    # for any key, so if the Betaflight target lists e.g. two
+    # `#define USE_GYRO_SPI_*` chips (dual-gyro boards, optional bus chips,
+    # multi-variant unified targets), the user would unknowingly run with the
+    # wrong driver. We force the build to fail until the user picks one.
+    #
+    # For each ambiguous key we:
+    #   1. comment out every candidate inside the R""(...) board literal
+    #   2. emit a C++ #error outside the literal listing the candidates
+    AMBIGUOUS_KEYS = (
+        "imu_gizmo", "bar_gizmo", "mag_gizmo",
+        "imu_spi_bus", "imu_align",
+        "bbx_gizmo", "pin_bbx_cs", "bbx_spi_bus",
+        "bat_gizmo",
+    )
+    ambiguous = {}  # key -> list of candidate value strings
+    for key in AMBIGUOUS_KEYS:
+        hits = []
+        for idx, d in enumerate(defines):
+            s = d.lstrip()
+            # Skip lines already commented out.
+            if s.startswith(CMT.strip()):
+                continue
+            parts = s.split(None, 1)
+            if len(parts) >= 1 and parts[0] == key:
+                val = parts[1].split(CMT)[0].strip() if len(parts) > 1 else ""
+                hits.append((idx, val))
+        if len(hits) > 1:
+            ambiguous[key] = [v for _, v in hits]
+            # Comment out every candidate inside the board literal.
+            for idx, _ in hits:
+                defines[idx] = CMT.strip() + " AMBIGUOUS " + defines[idx]
 
     #output madflight target header file
     f = open(outfile,"w")
@@ -155,6 +238,43 @@ def convert(filename) :
     if mcu_re : fprint( "#define MF_MCU_NAME \"" + mcu_re.group() + "\"" )
 
     fprint( "" )
+
+    # Compile-time stripping: turn off every gizmo by default, then enable
+    # only the chips this target actually has. Saves flash, RAM, and link time.
+    # All Betaflight unified targets put the IMU on SPI; I2C IMU support is
+    # never needed here.
+    fprint( "// Compile-time HW topology (stripping unused drivers)." )
+    fprint( "#define MF_STRIP_UNUSED 1" )
+    fprint( "#define MF_IMU_HAS_SPI 1" )
+    fprint( "#define MF_IMU_HAS_I2C 0" )
+    # Ambiguous keys are NOT auto-enabled here; the #error directive emitted
+    # above forces the user to first uncomment exactly one candidate inside
+    # madflight_board[], then add the matching MF_*_ENABLE_<chip> 1 line.
+    if "imu_gizmo" not in ambiguous:
+        for c in imu_chips:
+            fprint( "#define MF_IMU_ENABLE_" + c + " 1" )
+    if "bar_gizmo" not in ambiguous:
+        for c in bar_chips:
+            fprint( "#define MF_BAR_ENABLE_" + c + " 1" )
+    if "mag_gizmo" not in ambiguous:
+        for c in mag_chips:
+            fprint( "#define MF_MAG_ENABLE_" + c + " 1" )
+    if blackbox_device == "SPIFLASH":
+        fprint( "#define MF_BBX_ENABLE_FLASH 1" )
+    elif blackbox_device == "SDCARD":
+        fprint( "#define MF_BBX_ENABLE_SDCARD 1" )
+    fprint( "" )
+
+    # Emit a hard #error for every ambiguous key so the build fails until the
+    # user resolves the choice by uncommenting exactly one candidate inside
+    # madflight_board[] (and deleting the matching #error line).
+    for key, vals in ambiguous.items():
+        fprint( "#error \"" + outfilename + ": multiple " + key
+                + " candidates found (" + ", ".join(vals)
+                + "). Uncomment exactly one inside madflight_board[] and"
+                + " delete this #error.\"" )
+    if ambiguous:
+        fprint( "" )
 
     fprint( 'const char madflight_board[] = R""(' )
     fprint( 'imu_bus_type SPI' )  #all bf controllers use SPI

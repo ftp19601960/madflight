@@ -28,6 +28,7 @@ SOFTWARE.
 #include "../rcl/rcl.h"
 #include "../cli/cli.h"
 #include "../out/out.h"
+#include "../hal/mf_log.h"
 
 //lowpass frequency to filter beta constant
 float lowpass_to_beta(float f0, float fs) {
@@ -42,7 +43,7 @@ void madflight_die(String msg) {
 void madflight_panic(String msg) {
   out.emergency_stop();
   led.enabled = false;
-  Serial.print("\nFATAL ERROR: " + msg + " - Type 'help' for help...\n");
+  MF_LOGE("sys", "FATAL ERROR: %s - Type 'help' for help...", msg.c_str());
   while(1) {
     led.color_override(0xFF8C00); //dark orange
     delay(50);

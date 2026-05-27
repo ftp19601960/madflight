@@ -24,15 +24,30 @@ SOFTWARE.
 
 #pragma once
 
+#include "../madflight_features.h"
 #include "imu.h"
 #include "common/SensorDevice.h"
-#include "ImuGizmoICM45686.h"
-#include "ImuGizmoICM426XX.h"
-#include "ImuGizmoLSM6DSV.h"
-#include "ImuGizmoLSM6DSV16B.h"
-#include "ImuGizmoLSM6DSO.h"
-#include "ImuGizmoBMI270.h"
-#include "ImuGizmoMPUXXXX.h"
+#if MF_IMU_ENABLE_ICM45686
+  #include "ImuGizmoICM45686.h"
+#endif
+#if MF_IMU_ENABLE_ICM42688
+  #include "ImuGizmoICM426XX.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSV
+  #include "ImuGizmoLSM6DSV.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSV16B
+  #include "ImuGizmoLSM6DSV16B.h"
+#endif
+#if MF_IMU_ENABLE_LSM6DSO
+  #include "ImuGizmoLSM6DSO.h"
+#endif
+#if MF_IMU_ENABLE_BMI270
+  #include "ImuGizmoBMI270.h"
+#endif
+#if (MF_IMU_ENABLE_MPU6000 || MF_IMU_ENABLE_MPU6050 || MF_IMU_ENABLE_MPU6500 || MF_IMU_ENABLE_MPU9150 || MF_IMU_ENABLE_MPU9250)
+  #include "ImuGizmoMPUXXXX.h"
+#endif
 
 class ImuGizmoAuto : public ImuGizmo {
   private:
@@ -47,20 +62,34 @@ class ImuGizmoAuto : public ImuGizmo {
         int tries = 5;
         ImuGizmo* gizmo = nullptr;
         while(!gizmo && tries--){
+#if MF_IMU_ENABLE_ICM45686
           if(!gizmo) gizmo = ImuGizmoICM45686::create(config, state);
+#endif
+#if MF_IMU_ENABLE_ICM42688
           if(!gizmo) gizmo = ImuGizmoICM426XX::create(config, state);
+#endif
+#if MF_IMU_ENABLE_LSM6DSV
           if(!gizmo) gizmo = ImuGizmoLSM6DSV::create(config, state);
+#endif
+#if MF_IMU_ENABLE_LSM6DSV16B
           if(!gizmo) gizmo = ImuGizmoLSM6DSV16B::create(config, state);
+#endif
+#if MF_IMU_ENABLE_LSM6DSO
           if(!gizmo) gizmo = ImuGizmoLSM6DSO::create(config, state);
+#endif
+#if MF_IMU_ENABLE_BMI270
           if(!gizmo) gizmo = ImuGizmoBMI270::create(config, state);
+#endif
+#if (MF_IMU_ENABLE_MPU6000 || MF_IMU_ENABLE_MPU6050 || MF_IMU_ENABLE_MPU6500 || MF_IMU_ENABLE_MPU9150 || MF_IMU_ENABLE_MPU9250)
           if(!gizmo) gizmo = ImuGizmoMPUXXXX::create(config, state);
+#endif
           delay(10);
         }
 
         if(!gizmo) {
-          Serial.println("IMU: AUTO no sensor detected");
+          MF_LOGE("imu", "AUTO no sensor detected");
         }else{
-          Serial.printf("IMU: AUTO detected %s\n", gizmo->name());
+          MF_LOGI("imu", "AUTO detected %s", gizmo->name());
         }
 
         return gizmo;

@@ -29,16 +29,17 @@ SOFTWARE.
 #include "../alt.h" //AltEst
 #include "../../bar/bar.h"
 #include "../../tbx/common.h" //lowpass_to_beta()
+#include "../../hal/mf_log.h"
 
 class AltEst_Baro : public AltEst {
 public:
   void setup(float alt) {
-    Serial.printf("ALT: BARO\n");
+    MF_LOGI("alt", "BARO");
 
     float sample_rate = bar.config.sample_rate;
     float filterHHertz = 2.0;
     float filterVHertz = 0.5;
-    
+
     B_h = lowpass_to_beta(filterHHertz, sample_rate);
     B_v = lowpass_to_beta(filterVHertz, sample_rate);
     h = alt;
@@ -47,7 +48,7 @@ public:
   }
 
   void updateAccelUp(float a, uint32_t ts) { (void)a; (void)ts; }; //a: accel up in [m/s^2], ts: timestamp in [us]
-  
+
   void updateBaroAlt(float alt, uint32_t ts) { //altitude: barometric altitude in [m], ts: timestamp in [us]
     if(this->ts != 0) {
       float dt = 1e-6 * (ts - this->ts);
@@ -58,7 +59,7 @@ public:
     }
     this->ts = ts;
   }
-  
+
   float getH() {return h;} //altitude estimate in [m]
   float getV() {return v;} //vertical up speed (climb rate) estimate in [m/s]
 
@@ -67,7 +68,7 @@ public:
     n += sprintf(s+n, "alt.h:%.2f\t", h);
     n += sprintf(s+n, "alt.v:%+.2f\t", v);
   }
-  
+
   float h = 0;    // Filtered approximate International Standard Atmosphere (ISA) Altitude in [m]
   float v = 0;    // Filtered vertical speed in [m/s], up is positive
 

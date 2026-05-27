@@ -25,6 +25,7 @@ SOFTWARE.
 // Interface for SPI/I2C sensors
 
 #include "SensorDevice.h"
+#include "../../hal/mf_log.h"
 
 SensorDevice* SensorDevice::createImuDevice(ImuConfig *config) {
     if(!config) return nullptr;
@@ -38,6 +39,6 @@ SensorDevice* SensorDevice::createImuDevice(ImuConfig *config) {
     }else if(config->i2c_bus) {
         dev = new SensorDeviceI2C(config->i2c_bus, config->i2c_adr);
     }
-    if(!dev) Serial.println("IMU: SensorDevice: not found");
+    if(!dev) MF_LOGE("imu", "SensorDevice: not found");
     return dev;
 }

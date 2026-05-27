@@ -24,11 +24,18 @@ SOFTWARE.
 
 #define MF_MOD "BAT"
 
+#include "../madflight_features.h"
 #include <Arduino.h> //Serial
 #include "bat.h"
-#include "BatGizmoADC.h"
-#include "BatGizmoINA226.h"
-#include "BatGizmoINA228.h"
+#if MF_BAT_ENABLE_ADC
+  #include "BatGizmoADC.h"
+#endif
+#if MF_BAT_ENABLE_INA226
+  #include "BatGizmoINA226.h"
+#endif
+#if MF_BAT_ENABLE_INA228
+  #include "BatGizmoINA228.h"
+#endif
 
 //create global module instance
 Bat bat;
@@ -42,18 +49,28 @@ int Bat::setup() {
     case Cfg::bat_gizmo_enum::mf_NONE :
       gizmo = nullptr;
       break;
+#if MF_BAT_ENABLE_ADC
     case Cfg::bat_gizmo_enum::mf_ADC :
       gizmo = new BatGizmoADC(this);
       break;
+#endif
+#if MF_BAT_ENABLE_INA226
     case Cfg::bat_gizmo_enum::mf_INA226 :
       if(config.i2c_bus) {
         gizmo = new BatGizmoINA226((BatState*)this, config.i2c_bus, config.i2c_adr, config.rshunt);
       }
       break;
+#endif
+#if MF_BAT_ENABLE_INA228
     case Cfg::bat_gizmo_enum::mf_INA228 :
       if(config.i2c_bus) {
         gizmo = new BatGizmoINA228((BatState*)this, config.i2c_bus, config.i2c_adr, config.rshunt);
       }
+      break;
+#endif
+    default :
+      MF_LOGE("bat", "Selected bat_gizmo (enum=%d) is not compiled in for this board", (int)config.gizmo);
+      gizmo = nullptr;
       break;
   }
 

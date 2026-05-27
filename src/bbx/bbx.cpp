@@ -22,6 +22,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ===========================================================================================*/
 
+// Macro-driven feature/gizmo guards for BBX module
+#include "../madflight_features.h"
+
+#if MF_USE_BBX
+
 #define MF_MOD "BBX"
 
 #include "../madflight_modules.h"
@@ -35,7 +40,12 @@ Bbx bbx;
 //-------------------------------
 
 #ifdef ARDUINO_ARCH_RP2040
-  #include "BbxGizmoSdcard_RP2.h"
+  #if MF_BBX_ENABLE_SDCARD
+    #include "BbxGizmoSdcard_RP2.h"
+  #endif
+  #if MF_BBX_ENABLE_FLASH
+    #include "BbxGizmoFlash.h"
+  #endif
   #include "../hal/RP2040/pio_registry.h"
 
   int Bbx::gizmo_create() {
@@ -44,54 +54,79 @@ Bbx bbx;
     switch(config.gizmo) {
       case Cfg::bbx_gizmo_enum::mf_NONE :
         break;
+      #if MF_BBX_ENABLE_SDCARD
       case Cfg::bbx_gizmo_enum::mf_SDSPI :
       case Cfg::bbx_gizmo_enum::mf_SDMMC :
         pio_registry_name_unclaimed("1Sdcard");
         gizmo = BbxGizmoSdcard::create(&config); //Note: Sdfat claims a full PIO including 4 SM
         pio_registry_name_unclaimed("Sdcard");
         break;
+      #endif
+      #if MF_BBX_ENABLE_FLASH
+      case Cfg::bbx_gizmo_enum::mf_FLASH :
+        gizmo = new BbxGizmoFlash(&config);
+        break;
+      #endif
     }
     return 0;
   }
 
 #elif defined ARDUINO_ARCH_ESP32
 
-    #define BBX_USE_MMC
-    #include "BbxGizmoSdspi+Sdmmc_ESP32.h"
-    #undef BBX_USE_MMC
-    #include "BbxGizmoSdspi+Sdmmc_ESP32.h"
+    #if MF_BBX_ENABLE_SDCARD
+      #define BBX_USE_MMC
+      #include "BbxGizmoSdspi+Sdmmc_ESP32.h"
+      #undef BBX_USE_MMC
+      #include "BbxGizmoSdspi+Sdmmc_ESP32.h"
+    #endif
+    #if MF_BBX_ENABLE_FLASH
+      #include "BbxGizmoFlash.h"
+    #endif
 
   int Bbx::gizmo_create() {
     //create gizmo
     switch(config.gizmo) {
       case Cfg::bbx_gizmo_enum::mf_NONE :
         break;
+      #if MF_BBX_ENABLE_SDCARD
       case Cfg::bbx_gizmo_enum::mf_SDSPI :
         gizmo = new BbxGizmoSdspi(&config);
         break;
       case Cfg::bbx_gizmo_enum::mf_SDMMC :
         gizmo = new BbxGizmoSdmmc(&config);
         break;
-      return -1001;
+      #endif
+      #if MF_BBX_ENABLE_FLASH
+      case Cfg::bbx_gizmo_enum::mf_FLASH :
+        gizmo = new BbxGizmoFlash(&config);
         break;
+      #endif
     }
     return 0;
   }
 
 #elif defined ARDUINO_ARCH_STM32
 
-  #include "BbxGizmoFlash.h"
+  #if MF_BBX_ENABLE_FLASH
+    #include "BbxGizmoFlash.h"
+  #endif
 
   int Bbx::gizmo_create() {
     //create gizmo
     switch(config.gizmo) {
       case Cfg::bbx_gizmo_enum::mf_NONE :
         break;
+      #if MF_BBX_ENABLE_FLASH
       case Cfg::bbx_gizmo_enum::mf_FLASH :
-        //gizmo = new BbxGizmoFlash(&config);
+        gizmo = new BbxGizmoFlash(&config);
         break;
-      return -1001;
-        break;
+      #endif
+      #if MF_BBX_ENABLE_SDCARD
+      case Cfg::bbx_gizmo_enum::mf_SDSPI :
+      case Cfg::bbx_gizmo_enum::mf_SDMMC :
+        MF_LOGE("bbx", "SDcard not implemented for STM32");
+        return -1001;
+      #endif
     }
     return 0;
   }
@@ -99,7 +134,7 @@ Bbx bbx;
 #else
   int Bbx::gizmo_create() {
     if(config.gizmo != Cfg::bbx_gizmo_enum::mf_NONE) {
-      Serial.println("\n" MF_MOD ": ERROR BBX not available for this processor\n");
+      MF_LOGE("bbx", "BBX not available for this processor");
       return -1001;
     }
     return 0;
@@ -181,7 +216,7 @@ void Bbx::log_baro() {
                                     //float Offset: raw adjustment of barometer altitude, zeroed on calibration, possibly set by GCS
                                     //float GndTemp: temperature on ground, specified by parameter or measured while on ground
                                     //uint8_t Health: true if barometer is considered healthy
-} 
+}
 
 void Bbx::log_bat() {
   BinLog bl("BAT");
@@ -197,11 +232,11 @@ void Bbx::log_bat() {
                                     //uint8_t RemPct: remaining percentage
                                     //uint8_t H: health
                                     //uint8_t SH: state of health percentage.  0 if unknown
-} 
+}
 
 //Ardupilot definition: { "GPS",
-//"QBBIHBcLLeffffB", "TimeUS,I,Status,GMS,GWk,NSats,HDop,Lat,Lng,Alt,Spd,GCrs,VZ,Yaw,U", 
-//"s#-s-S-DUmnhnh-", 
+//"QBBIHBcLLeffffB", "TimeUS,I,Status,GMS,GWk,NSats,HDop,Lat,Lng,Alt,Spd,GCrs,VZ,Yaw,U",
+//"s#-s-S-DUmnhnh-",
 //"F--C-0BGGB000--" , true }
 void Bbx::log_gps() {
   BinLog bl("GPS");                 // Information received from GNSS systems attached to the autopilot
@@ -240,7 +275,7 @@ void Bbx::log_pos(float homeAlt, float OriginAlt) override {
 
 //AHRS roll/pitch/yaw plus filtered+corrected IMU data
 void Bbx::log_ahr(AhrState *ahr_s) {
-  BinLog bl("AHRS"); 
+  BinLog bl("AHRS");
   bl.TimeUS();
   bl.i16("ax",    ahr_s->ax * 1000,   1e-3, "G"); //G
   bl.i16("ay",    ahr_s->ay * 1000,   1e-3, "G"); //G
@@ -378,7 +413,7 @@ void Bbx::log_rcl(RclState *rcl_s) {
   bl.u16("ch2", rcl_s->pwm[1]);
   bl.u16("ch3", rcl_s->pwm[2]);
   bl.u16("ch4", rcl_s->pwm[3]);
-  bl.u16("ch5", rcl_s->pwm[4]);  
+  bl.u16("ch5", rcl_s->pwm[4]);
   bl.u16("ch6", rcl_s->pwm[5]);
   bl.u16("ch7", rcl_s->pwm[6]);
   bl.u16("ch8", rcl_s->pwm[7]);

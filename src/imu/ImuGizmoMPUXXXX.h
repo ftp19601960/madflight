@@ -68,7 +68,7 @@ class ImuGizmoMPUXXXX : public ImuGizmo {
       MPUXXXX* sensor = new MPUXXXX();
       int rv = sensor->begin(mpu_type, dev, 16, 2000, config->sample_rate_requested);
       if(rv < 0) {
-        if(config->gizmo != Cfg::imu_gizmo_enum::mf_AUTO) Serial.printf("IMU: ERROR creating MPU sensor, rv=%d\n",rv);
+        if(config->gizmo != Cfg::imu_gizmo_enum::mf_AUTO) MF_LOGE("imu", "error creating MPU sensor, rv=%d",rv);
         delete sensor;
         delete dev;
         return nullptr;
@@ -87,7 +87,7 @@ class ImuGizmoMPUXXXX : public ImuGizmo {
     }
 
     //Get sensor data in NED frame
-    //x=North (forward), y=East (right), z=Down 
+    //x=North (forward), y=East (right), z=Down
     //acc: gravitation force is positive in axis direction
     //gyro: direction of positive rotation by right hand rule, i.e. positive is: roll right, pitch up, yaw right
     void getMotion6NED(float *ax, float *ay, float *az, float *gx, float *gy, float *gz) override
@@ -102,7 +102,7 @@ class ImuGizmoMPUXXXX : public ImuGizmo {
     }
 
     //Get sensor data in NED frame
-    //x=North (forward), y=East (right), z=Down 
+    //x=North (forward), y=East (right), z=Down
     //acc: gravitation force is positive in axis direction (sensor reports negative)
     //gyro: direction of positive rotation by right hand rule, i.e. positive is: yaw right, roll right, pitch up
     void getMotion9NED(float *ax, float *ay, float *az, float *gx, float *gy, float *gz, float *mx, float *my, float *mz) override

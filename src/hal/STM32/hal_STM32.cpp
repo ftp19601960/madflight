@@ -34,21 +34,33 @@ SOFTWARE.
 //U(S)ART) support: "Enabled (generic 'Serial')"
 
 //Programming STM32 targets:
-//USB cable: upload method "STM32CubeProgrammer (DFU)" --> press boot button, connect usb cable (or press/release reset) 
+//USB cable: upload method "STM32CubeProgrammer (DFU)" --> press boot button, connect usb cable (or press/release reset)
 //ST-LINK dongle: upload method "STM32CubeProgrammer (SWD)" --> press boot, press/release reset button (or power board)
 
 //Arduino F411 defines: -DSTM32F4xx -DARDUINO=10607 -DARDUINO_GENERIC_F411CEUX -DARDUINO_ARCH_STM32 -DBOARD_NAME="GENERIC_F411CEUX" -DVARIANT_H="variant_generic.h" -DSTM32F411xE -DUSBCON -DUSBD_VID=0 -DUSBD_PID=0 -DHAL_PCD_MODULE_ENABLED -DUSBD_USE_CDC -DHAL_UART_MODULE_ENABLED
 
 #include "../hal.h"
 #include "../../cfg/cfg.h"
-#include <Wire.h> //I2C communication
-#include <SPI.h> //SPI communication
+#include "../mf_log.h"
+#include "../../madflight_features.h"
+#if MF_USE_I2C
+  #include <Wire.h> //I2C communication
+#endif
+#if MF_USE_SPI
+  #include <SPI.h> //SPI communication
+#endif
 #include "STM32_PWM.h" //Servo and oneshot
 
+#define TAG "hal"
+
 //Bus Setup
+#if MF_USE_I2C
 MF_I2C    *hal_i2c[HAL_I2C_NUM] = {};
+#endif
 MF_Serial *hal_ser[HAL_SER_NUM] = {};
+#if MF_USE_SPI
 SPIClass  *hal_spi[HAL_SPI_NUM] = {};
+#endif
 
 //prototype
 void hal_eeprom_begin();
@@ -57,8 +69,8 @@ void hal_startup() {} // USB MSC not implemented for STM32
 void hal_usb_setup() {}
 void hal_print_resources() {}
 
-void hal_setup() 
-{ 
+void hal_setup()
+{
   //Serial BUS late binding
 
   //NOTE: default serial buffer size is 64, and is defined in HardwareSerial.h
@@ -70,6 +82,7 @@ void hal_setup()
   #endif
 
   //I2C BUS
+#if MF_USE_I2C
   if(cfg.pin_i2c0_sda >= 0 && cfg.pin_i2c0_scl >= 0) {
     auto *i2c = &Wire;
     i2c->setSDA(cfg.pin_i2c0_sda);
@@ -84,10 +97,12 @@ void hal_setup()
     //i2c->setClock(1000000);
     i2c->begin();
     hal_i2c[1] = new MF_I2CPtrWrapper<decltype(i2c)>( i2c );
-    hal_i2c[1]->setClock(1000000); //set clock here so that MF_I2C wrapper knows the clock speed 
+    hal_i2c[1]->setClock(1000000); //set clock here so that MF_I2C wrapper knows the clock speed
   }
+#endif //MF_USE_I2C
 
   //SPI
+#if MF_USE_SPI
   if(cfg.pin_spi0_miso >= 0 && cfg.pin_spi0_mosi >= 0 && cfg.pin_spi0_sclk >= 0) {
     SPIClass *spi = &SPI;
     spi->setMISO(cfg.pin_spi0_miso);
@@ -96,15 +111,16 @@ void hal_setup()
     //spi->setSSEL(PIN_IMU_CS); //don't set CS here, it is done in the driver to be compatible with other hardware platforms
     spi->begin();
     hal_spi[0] = spi;
-    Serial.printf("SPI 0 set with miso %d, scl %d, mosi %d\n", (int)cfg.pin_spi0_miso, (int)cfg.pin_spi0_sclk, (int)cfg.pin_spi0_mosi);
+    MF_LOGI(TAG, "SPI 0 miso=%d sclk=%d mosi=%d", (int)cfg.pin_spi0_miso, (int)cfg.pin_spi0_sclk, (int)cfg.pin_spi0_mosi);
   }
   if(cfg.pin_spi1_miso >= 0 && cfg.pin_spi1_mosi >= 0 && cfg.pin_spi1_sclk >= 0) {
     SPIClass *spi = new SPIClass(cfg.pin_spi1_mosi, cfg.pin_spi1_miso, cfg.pin_spi1_sclk);
     spi->begin();
     hal_spi[1] = spi;
-    Serial.printf("SPI 1 set with miso %d, scl %d, mosi %d\n", (int)cfg.pin_spi1_miso, (int)cfg.pin_spi1_sclk, (int)cfg.pin_spi1_mosi);  
+    MF_LOGI(TAG, "SPI 1 miso=%d sclk=%d mosi=%d", (int)cfg.pin_spi1_miso, (int)cfg.pin_spi1_sclk, (int)cfg.pin_spi1_mosi);
   }
-  
+#endif //MF_USE_SPI
+
   hal_eeprom_begin();
 }
 
@@ -118,7 +134,7 @@ void hal_setup()
   #include <EEPROM.h>
 
   void hal_eeprom_begin() {
-    Serial.println("EEPROM: using Unbuffered IO");
+    MF_LOGI(TAG, "EEPROM: using Unbuffered IO");
     //EEPROM.begin(); //STM does not use size in begin() call
   }
 
@@ -144,7 +160,7 @@ void hal_setup()
 
   void hal_eeprom_begin() {
     (void)(EEPROM); //keep compiler happy
-    Serial.println("EEPROM: using Buffered IO");
+    MF_LOGI(TAG, "EEPROM: using Buffered IO");
     //Serial.println("START reading from flash");Serial.flush();
     eeprom_buffer_fill(); //Copy the data from the flash to the buffer
     //Serial.println("DONE reading");Serial.flush();
@@ -166,7 +182,7 @@ void hal_setup()
     eeprom_buffer_flush(); //Copy the data from the buffer to the flash
     eeprom_buffer_flush(); //TODO: calling flush twice seems to do the trick???
     //Serial.println("DONE writing");Serial.flush();
-  } 
+  }
 #endif
 
 //======================================================================================================================//
@@ -204,6 +220,7 @@ int hal_get_pin_number(String s) {
 }
 
 void hal_print_pin_name(int pinnum) {
+  // CLI helper - keep raw Serial.printf (this is column-formatted CLI table output)
   if(pinnum<0) {
     Serial.printf("%d",pinnum);
   }else{
@@ -251,7 +268,7 @@ MF_Serial* hal_get_ser_bus(int bus_id, int baud, MF_SerialMode mode, bool invert
       config = SERIAL_8E2;
       break;
     default:
-      Serial.printf("\nERROR: hal_get_ser_bus bus_id=%d invalid mode\n\n", bus_id);
+      MF_LOGE(TAG, "hal_get_ser_bus bus_id=%d invalid mode", bus_id);
       return nullptr;
       break;
   }
@@ -329,31 +346,41 @@ MF_Serial* hal_get_ser_bus(int bus_id, int baud, MF_SerialMode mode, bool invert
     digitalWrite(pin_inv, (invert ? HIGH : LOW) );
   }
   if(invert && pin_inv < 0) {
-    Serial.printf("\nERROR: Serial bus %d requested inverted, but does not have an inverter pin\n\n");
+    MF_LOGE(TAG, "Serial bus %d requested inverted, but no inverter pin", bus_id);
   }
 
   return hal_ser[bus_id];
 }
 
-MF_I2C* hal_get_i2c_bus(int bus_id) { 
+MF_I2C* hal_get_i2c_bus(int bus_id) {
+#if MF_USE_I2C
   if(bus_id < 0 || bus_id >= HAL_I2C_NUM) return nullptr;
   MF_I2C *i2c_bus = hal_i2c[bus_id];
   if(!i2c_bus) return nullptr;
   return i2c_bus;
+#else
+  (void)bus_id;
+  return nullptr;
+#endif
 }
 
 SPIClass* hal_get_spi_bus(int bus_id) {
+#if MF_USE_SPI
   if(bus_id < 0 || bus_id >= HAL_SPI_NUM) return nullptr;
   SPIClass *spi_bus = hal_spi[bus_id];
   if(!spi_bus) return nullptr;
   return spi_bus;
+#else
+  (void)bus_id;
+  return nullptr;
+#endif
 }
 
 void hal_meminfo() {}
 
 void hal_print_businfo() {
   Serial.println("\n=== BUS INFO ===\n");
-  Serial.printf("Notice: availability of hardware busses depends on chip used, and is not checked here.\n", cfg.pin_ser0_tx, cfg.pin_ser0_rx);
+  Serial.printf("Notice: availability of hardware busses depends on chip used, and is not checked here.\n");
   Serial.printf("SER bus 0 is hardware uart with TX:%d RX:%d\n", cfg.pin_ser0_tx, cfg.pin_ser0_rx);
   Serial.printf("SER bus 1 is hardware uart with TX:%d RX:%d\n", cfg.pin_ser1_tx, cfg.pin_ser1_rx);
   Serial.printf("SER bus 2 is hardware uart with TX:%d RX:%d\n", cfg.pin_ser2_tx, cfg.pin_ser2_rx);
